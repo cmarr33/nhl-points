@@ -242,7 +242,7 @@
     <button id="filtersToggle" aria-expanded="false" aria-controls="filters"><span>Filters</span><span class="sub2" id="filterSummary"></span></button>
     <div class="filters" id="filters">
       <div class="fg"><span>Stat</span><div class="seg" id="stat"><button data-v="rec" aria-pressed="true">Receiving yards</button><button data-v="rush" aria-pressed="false">Rushing yards</button></div></div>
-      <div class="fg"><span>Position</span><div class="seg" id="posf"><button data-v="RB" aria-pressed="true">RB</button><button data-v="WR" aria-pressed="true">WR</button><button data-v="TE" aria-pressed="true">TE</button></div></div>
+      <div class="fg"><span>Position</span><div class="seg" id="posf"><button data-v="RB" aria-pressed="true">RB</button><button data-v="WR" aria-pressed="true">WR</button><button data-v="TE" aria-pressed="true">TE</button><button data-v="QB" aria-pressed="true" title="Quarterbacks are projected for rushing yards">QB</button></div></div>
       <div class="fg"><span>Chance of going over the line (multi-select)</span><div class="buckets" id="buckets"></div></div>
       <div class="fg"><span>Line to compare against</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -300,7 +300,7 @@
     <details>
       <summary>How the model works</summary>
       <ul>
-        <li><b>Gradient boosting + quantile regression</b> — two models per stat (receiving yards for RB/WR/TE, rushing yards for RBs), trained on every player-game since 2022. The <i>projection</i> is the average of an XGBoost and a LightGBM regressor (expected yards). The <i>distribution</i> comes from seven LightGBM quantile regressors (5, 10, 25, 50, 75, 90 and 95%). These are kept from crossing, then widened around the median just enough that the 10–90% band covers 80% of outcomes on a held-out season (a conformal adjustment). P(yards &gt; line) is read from that distribution at any line, linearly between quantiles with exponential tails. It is then Platt-calibrated on the same held-out games.</li>
+        <li><b>Gradient boosting + quantile regression</b> — two models per stat (receiving yards for RB/WR/TE, rushing yards for RBs and QBs), trained on every player-game since 2022. Quarterbacks are projected for rushing only: one per team, whoever took the most snaps in the team's latest game. Their usage inputs are scrambles and designed runs per game and scrambles per team dropback, and the defense is rated on rushing yards it allows to QBs. The <i>projection</i> is the average of an XGBoost and a LightGBM regressor (expected yards). The <i>distribution</i> comes from seven LightGBM quantile regressors (5, 10, 25, 50, 75, 90 and 95%). These are kept from crossing, then widened around the median just enough that the 10–90% band covers 80% of outcomes on a held-out season (a conformal adjustment). P(yards &gt; line) is read from that distribution at any line, linearly between quantiles with exponential tails. It is then Platt-calibrated on the same held-out games.</li>
         <li><b>Rolling usage, not just raw yards</b> — exponentially weighted (half-life 4 games, carried across seasons), always from games <i>before</i> the one projected. The inputs are snap share, route participation, target share, air-yards share, WOPR, carry share, targets, carries, aDOT, yards per target and per carry, and last-game snaps, routes and shares. Route participation is the share of the team's dropbacks the player was on the field for, from nflverse participation charting. Participation for the current season is published after the season, so this season's games use snap share × the player's own routes-per-snap ratio from his last charted season.</li>
         <li><b>Opponent defense, adjusted for strength (DVOA-style)</b> — every defensive game is compared with what that offense normally does. Pass and rush EPA/play allowed minus the offense's own rolling EPA/play, pressure rate (sacks + QB hits per dropback) above the offense's norm, and receiving yards allowed to the player's position (RB/WR/TE), and rushing yards allowed to RBs, as a ratio to the offense's usual output. Each is then rolled over the defense's games (half-life 6). Two-high safety shell rate is the share of dropbacks in Cover 2 / 2-Man / Cover 4 / Cover 6, from participation charting. It carries the defense's latest charted rate when this season's charting isn't out yet. On the page each defense is ranked out of 32: 1st–8th is <i>tough</i>, 25th–32nd is <i>soft</i>.</li>
         <li><b>Game script</b> — implied team total (half the game total plus half the spread), point spread, game total, expected plays (team plays per game and plays the opponent allows), neutral-situation seconds per snap, pass rate over expected, home, dome and wind.</li>
@@ -339,8 +339,10 @@ const COLS = [
   { k: "actual", t: "Result", num: 1, tip: "Actual yards, for games already played" },
 ];
 const BOOK_ABBR = { fanduel: "FD", draftkings: "DK", kalshi: "KS" };
-const POS_PLURAL = { RB: "RBs", WR: "WRs", TE: "TEs" };
-const S = { data: null, stat: "rec", pos: new Set(["RB", "WR", "TE"]), sort: "prob", dir: -1, buckets: new Set([0, 1, 2, 3]),
+const POS_PLURAL = { RB: "RBs", WR: "WRs", TE: "TEs", QB: "QBs" };
+const RUSH_POS = new Set(["RB", "QB"]);
+const runWhat = p => p.pos === "QB" ? "vs QB runs" : "vs RB runs";
+const S = { data: null, stat: "rec", pos: new Set(["RB", "WR", "TE", "QB"]), sort: "prob", dir: -1, buckets: new Set([0, 1, 2, 3]),
   game: null, slide: 0, timer: null, offsets: {}, rows: [], top: "prob", open: null };
 const $ = id => document.getElementById(id);
 const bucketOf = pct => pct <= 25 ? 0 : pct <= 50 ? 1 : pct <= 70 ? 2 : 3;
@@ -379,8 +381,8 @@ const tierWord = r => ({ tough: "tough", soft: "soft", "": "average" })[tier(r)]
 function matchupRank(p) { return S.stat === "rec" ? p.opp_def.rank.pos : p.opp_def.rank.rush; }
 function matchupTag(p, short) {
   const r = matchupRank(p);
-  const what = S.stat === "rec" ? `vs ${POS_PLURAL[p.pos]}` : "vs RB runs";
-  return `<span class="tag ${tier(r)}" title="${esc(p.opp)} defense ranks ${ord(r)} of ${S.data.n_defenses} at limiting ${S.stat === "rec" ? `${POS_PLURAL[p.pos]} receiving` : "RB rushing"} yards (1st = toughest), adjusted for the offenses it has faced">${short ? "" : what + " "}${ord(r)} · ${tierWord(r)}</span>`;
+  const what = S.stat === "rec" ? `vs ${POS_PLURAL[p.pos]}` : runWhat(p);
+  return `<span class="tag ${tier(r)}" title="${esc(p.opp)} defense ranks ${ord(r)} of ${S.data.n_defenses} at limiting ${S.stat === "rec" ? `${POS_PLURAL[p.pos]} receiving` : `${p.pos} rushing`} yards (1st = toughest), adjusted for the offenses it has faced">${short ? "" : what + " "}${ord(r)} · ${tierWord(r)}</span>`;
 }
 function scriptTag(p) {
   const s = p.script, n = s.n_teams || 32, r = s.implied_rank;
@@ -406,7 +408,7 @@ function enrich() {
   for (const p of S.data.players) {
     const m = p[st];
     if (!m || m.proj == null) continue;
-    if (st === "rush" && p.pos !== "RB") continue;
+    if (st === "rush" && !RUSH_POS.has(p.pos)) continue;
     let base = null;
     if (mode === "best") base = bookLine(m, "fanduel") || bookLine(m, "draftkings") || bookLine(m, "kalshi");
     else if (["fanduel", "draftkings", "kalshi"].includes(mode)) base = bookLine(m, mode);
@@ -557,7 +559,9 @@ function renderTable(rows) {
     const p = r.p, m = r.m, u = p.usage, o = p.opp_def, rk = o.rank, sc = p.script, b = BUCKETS[r.bucket];
     const useCell = st === "rec"
       ? `${pctf(u.tgt)} of targets<div class="sub2">${pctf(u.route)} routes · ${pctf(u.snap)} snaps · ${fmt(u.targets)} tgt/g</div>`
-      : `${pctf(u.carry)} of carries<div class="sub2">${fmt(u.carries)} carries/g · ${pctf(u.snap)} snaps</div>`;
+      : p.pos === "QB"
+        ? `${fmt(u.carries)} rushes/g<div class="sub2">${fmt(u.scrambles)} scrambles · ${fmt(u.designed)} designed runs</div>`
+        : `${pctf(u.carry)} of carries<div class="sub2">${fmt(u.carries)} carries/g · ${pctf(u.snap)} snaps</div>`;
     const defSub = st === "rec"
       ? `pass D ${ord(rk.pass_epa)} · pressure ${ord(rk.pressure)} · two-high ${ord(rk.two_high)}`
       : `run D (EPA) ${ord(rk.rush_epa)} · two-high ${ord(rk.two_high)}`;
@@ -631,7 +635,9 @@ function renderSlider(top) {
           ${matchupTag(p)}${scriptTag(p)}
           ${st === "rec"
             ? `<span class="chip">Target share <b>${pctf(u.tgt)}</b></span><span class="chip">Routes <b>${pctf(u.route)}</b></span>`
-            : `<span class="chip">Carry share <b>${pctf(u.carry)}</b></span><span class="chip">Carries <b>${fmt(u.carries)}</b>/g</span>`}
+            : p.pos === "QB"
+              ? `<span class="chip">Scrambles <b>${fmt(u.scrambles)}</b>/g</span><span class="chip">Designed runs <b>${fmt(u.designed)}</b>/g</span>`
+              : `<span class="chip">Carry share <b>${pctf(u.carry)}</b></span><span class="chip">Carries <b>${fmt(u.carries)}</b>/g</span>`}
           <span class="chip">Likely <b>${fmt(Math.max(0, r.m.q[1]), 0)}–${fmt(r.m.q[5], 0)}</b> yds</span>
         </div>
       </div>
@@ -741,7 +747,7 @@ function openPlayer(id) {
     ${whyBlock(m, r.proj)}
     <div class="dsec">Matchup</div>
     <div class="mrows">
-      <span>${st === "rec" ? `vs ${POS_PLURAL[p.pos]}` : "vs RB runs"}</span><span>${matchupTag(p, true)}</span>
+      <span>${st === "rec" ? `vs ${POS_PLURAL[p.pos]}` : runWhat(p)}</span><span>${matchupTag(p, true)}</span>
       ${st === "rec" ? `<span>Pass defense (adj. EPA)</span><span><span class="tag ${tier(rk.pass_epa)}">${ord(rk.pass_epa)} · ${tierWord(rk.pass_epa)}</span></span>
       <span>Pass rush</span><span>${ord(rk.pressure)} in pressure rate (${pctf(p.opp_def.pressure)})</span>` :
       `<span>Run defense (adj. EPA)</span><span><span class="tag ${tier(rk.rush_epa)}">${ord(rk.rush_epa)} · ${tierWord(rk.rush_epa)}</span></span>`}
@@ -754,7 +760,8 @@ function openPlayer(id) {
       <span>Snaps / routes</span><span>${pctf(u.snap)} of snaps · ${pctf(u.route)} of dropbacks</span>
       <span>Targets</span><span>${pctf(u.tgt)} share · ${fmt(u.targets)} per game · aDOT ${fmt(u.adot)}</span>
       <span>Air yards / WOPR</span><span>${pctf(u.air)} share · WOPR ${fmt(u.wopr, 2)}</span>
-      <span>Carries</span><span>${pctf(u.carry)} share · ${fmt(u.carries)} per game</span>
+      ${p.pos === "QB" ? `<span>Rushing</span><span>${fmt(u.carries)} rushes per game · ${fmt(u.scrambles)} scrambles · ${fmt(u.designed)} designed runs</span>`
+        : `<span>Carries</span><span>${pctf(u.carry)} share · ${fmt(u.carries)} per game</span>`}
     </div>
     <div class="dsec">Lines</div>
     <div class="mrows">${books || `<span>FanDuel / DraftKings</span><span class="sub2">${booksMissing(p)}</span>`}${kal}</div>`;
@@ -771,13 +778,14 @@ function renderModel() {
     const m = S.data.model[k]; if (!m) return "";
     const v = m.validation;
     return `<div>
-      <h2>${k === "rec" ? "Receiving yards (RB/WR/TE)" : "Rushing yards (RB)"} <span class="sub2">· held-out ${v.season}, ${v.n.toLocaleString()} player-games · trained on ${m.train_rows.toLocaleString()}</span></h2>
+      <h2>${k === "rec" ? "Receiving yards (RB/WR/TE)" : "Rushing yards (RB/QB)"} <span class="sub2">· held-out ${v.season}, ${v.n.toLocaleString()} player-games · trained on ${m.train_rows.toLocaleString()}</span></h2>
       <table><tbody>
         <tr><td>Mean abs. error: projection / median / rolling average</td><td class="num"><b>${v.mae}</b> / <b>${v.mae_median}</b> / ${v.mae_naive}</td></tr>
         <tr><td>RMSE: projection / rolling average</td><td class="num"><b>${v.rmse}</b> / ${v.rmse_naive}</td></tr>
         <tr><td>10–90% band coverage (target 80%): raw → widened ×${v.widen}</td><td class="num">${pctf(v.cover80_raw)} → <b>${pctf(v.cover80)}</b></td></tr>
         <tr><td>25–75% band coverage (target 50%)</td><td class="num">${pctf(v.cover50)}</td></tr>
         <tr><td>Brier score over lines: raw → calibrated</td><td class="num">${v.brier_raw} → <b>${v.brier_cal}</b></td></tr>
+        ${Object.entries(v.by_pos || {}).map(([pos, b]) => `<tr><td class="sub2">${pos} only (${b.n.toLocaleString()} games): error projection / median / rolling avg · 10–90% coverage</td><td class="num">${b.mae} / ${b.mae_median} / ${b.mae_naive} · ${pctf(b.cover80)}</td></tr>`).join("")}
         ${v.bins.map(x => `<tr><td class="sub2">Calibration ${x.bucket} (${x.n.toLocaleString()} line checks)</td><td class="num">said ${pctf(x.pred)} · hit ${pctf(x.hit)}</td></tr>`).join("")}
       </tbody></table>
       ${m.weights ? `<div class="sub2" style="margin-top:10px">Feature-group weights (share of the projection, mean |SHAP|)</div>
