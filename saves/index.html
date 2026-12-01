@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NHL Goalie Saves</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface-1: #fcfcfb; --surface-2: #f3f2ee;
+  --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --series-1: #2a78d6; --series-1-soft: #cde2fb;
+  --div-pos: #2a78d6; --div-neg: #e34948; --div-mid: #f0efec;
+  --up: #006300; --down: #d03b3b; --select: rgba(42,120,214,0.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface-1: #1a1a19; --surface-2: #232321;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5; --series-1-soft: #184f95;
+    --div-pos: #3987e5; --div-neg: #e66767; --div-mid: #383835;
+    --up: #0ca30c; --down: #e66767; --select: rgba(57,135,229,0.16);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface-1: #1a1a19; --surface-2: #232321;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --series-1: #3987e5; --series-1-soft: #184f95;
+  --div-pos: #3987e5; --div-neg: #e66767; --div-mid: #383835;
+  --up: #0ca30c; --down: #e66767; --select: rgba(57,135,229,0.16);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f9f9f7; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh; padding: 24px 28px 48px; font-size: 14px; }
+.wrap { max-width: 1400px; margin: 0 auto; }
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; letter-spacing: -0.01em; }
+h2 { font-size: 15px; margin: 0 0 4px; font-weight: 650; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.muted { color: var(--text-muted); }
+button { font: inherit; color: var(--text-primary); }
+.btn { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { background: var(--surface-2); }
+.sport-tabs { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 16px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 9px; flex-wrap: wrap; }
+.sport-tabs a { color: var(--text-secondary); text-decoration: none; padding: 5px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+.sport-tabs a:hover { color: var(--text-primary); }
+.sport-tabs a[aria-current="page"] { background: var(--series-1); color: #fff; }
+.fresh { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.fresh.stale { color: var(--down); }
+.intro { color: var(--text-secondary); font-size: 13px; margin: -4px 0 16px; max-width: 900px; line-height: 1.5; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { padding: 14px 16px; }
+.kpi .label { color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+.kpi .value { font-size: 28px; font-weight: 650; line-height: 1.1; }
+.kpi .note { color: var(--text-muted); font-size: 12px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.gcard { padding: 14px 16px; }
+.gcard.started { opacity: .6; }
+.gcard .gh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.gcard .gh b { font-size: 15px; }
+.status { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.status.live { color: var(--text-primary); background: var(--select); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.gk { min-width: 0; }
+.gk .who { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; }
+.gk img { width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); object-fit: cover; }
+.gk .nm { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gk .meta { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); margin-left: 4px; font-weight: 600; }
+.tag.k { background: var(--select); color: var(--text-primary); }
+.proj { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 2px; }
+.proj .v { font-size: 30px; font-weight: 700; line-height: 1; }
+.proj .u { color: var(--text-secondary); font-size: 12.5px; }
+.range { position: relative; height: 10px; background: var(--grid); border-radius: 3px; margin: 8px 0 4px; }
+.range .band { position: absolute; top: 0; height: 10px; background: var(--series-1-soft); border-radius: 3px; }
+.range .mark { position: absolute; top: -3px; width: 3px; height: 16px; background: var(--series-1); border-radius: 2px; transform: translateX(-1px); }
+.range-lab { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.facts { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.facts b { color: var(--text-primary); font-weight: 600; }
+.chances { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.chances span { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.kal { margin-top: 8px; font-size: 12.5px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.kal .gap { font-weight: 650; }
+.up { color: var(--up); } .down { color: var(--down); }
+details.more { margin-top: 8px; font-size: 12.5px; }
+details.more summary { cursor: pointer; color: var(--series-1); font-weight: 600; }
+details.more .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+details.more .kv span { color: var(--text-secondary); }
+details.more .kv b { text-align: right; font-weight: 600; }
+
+.panel { padding: 14px 16px; margin-bottom: 16px; }
+.tablewrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-secondary); padding: 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; cursor: pointer; user-select: none; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th.r, td.r { text-align: right; }
+tbody tr:hover { background: var(--surface-2); }
+.side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.side p, .side li { color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
+.empty { padding: 24px; text-align: center; color: var(--text-muted); }
+
+@media (max-width: 1000px) { .games { grid-template-columns: minmax(0, 1fr); } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .side { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .viz-root { padding: 14px 12px 40px; }
+  h1 { font-size: 19px; }
+  .pair { grid-template-columns: 1fr; gap: 14px; }
+  .pair .gk + .gk { border-top: 1px solid var(--grid); padding-top: 12px; }
+  .kpi .value { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <nav class="sport-tabs"><a href="../">NHL Points</a><a href="./" aria-current="page">NHL Saves</a><a href="../nba/">NBA PRA</a><a href="../nfl/">NFL Yards</a></nav>
+  <header>
+    <div>
+      <h1>NHL Goalie Saves</h1>
+      <div class="sub" id="subtitle"></div>
+      <div class="fresh" id="fresh"></div>
+    </div>
+    <button class="btn" id="theme" type="button">Toggle theme</button>
+  </header>
+  <p class="intro">Projected saves for each starting goalie in tonight's games, with an 80% range and the chance of clearing common lines. Starters are projections unless Kalshi lists the goalie, in which case its pick is used. Saves swing a lot from game to game, so treat the range as seriously as the number. Not betting advice.</p>
+  <section class="kpis" id="kpis"></section>
+  <section class="games" id="games"></section>
+  <section class="card panel">
+    <h2>All starting goalies</h2>
+    <div class="tablewrap"><table id="tbl"><thead><tr>
+      <th data-k="name">Goalie</th><th data-k="opp">Matchup</th><th data-k="start">Start</th>
+      <th data-k="saves" class="r">Proj. saves</th><th class="r">80% range</th><th data-k="shots" class="r">Shots faced</th><th data-k="sv" class="r">Save %</th>
+      <th class="r">Kalshi line</th><th data-k="kmid" class="r">Kalshi</th><th data-k="kmodel" class="r">Model</th><th data-k="gap" class="r">Gap</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="card panel" id="results"></section>
+  <div class="side">
+    <section class="card panel"><h2>How it works</h2>
+      <ol>
+        <li><b>Shots he'll face</b> = league shots per game × the opponent's shot generation × his team's shot suppression × home/away (×<span id="m-home"></span> home, ×<span id="m-away"></span> away). Team rates blend this season with last season (20 games' worth). Because team shot rates are noisy, the result is pulled <span id="m-shrink"></span> toward the average starter's <span id="m-lgshots"></span> shots, which made forecasts more accurate in the backtest. Starters play <span id="m-share"></span> of their team's shots on average (some get pulled).</li>
+        <li><b>Projected saves</b> = shots × his save %, blended with 1,200 league-average shots (league <span id="m-lgsv"></span>) so a hot or cold stretch doesn't swing it too far. This season, last season and two seasons ago (half weight) count.</li>
+        <li><b>Range and line chances</b> come from a negative-binomial spread of saves around the projection, with the spread fitted on this season's starts.</li>
+        <li><b>Starter:</b> the goalie Kalshi lists, if it lists one for that team; otherwise the one who sat last night on a back-to-back, or the one with the most starts in the last 5. Not confirmed lineups.</li>
+      </ol>
+    </section>
+    <section class="card panel"><h2>Backtest</h2><div id="backtest"></div></section>
+  </div>
+</div>
+</div>
+<script>
+const DATA = {"date":"2026-12-01","generated":"2026-12-01T12:22-05:00","next_update":"2026-12-01T12:30-05:00","games":[{"id":2026020436,"away":"CGY","home":"DET","start":"2026-12-02T00:00:00Z","venue":"Little Caesars Arena","state":"FUT","awayName":"Flames","homeName":"Red Wings","awayGoalie":{"id":8481692,"name":"Dustin Wolf","sv_reg":0.8997729657167031,"sv_cur":0.8835616438356164,"shots_cur":438,"shots_w":2770.5,"mult":1.0111053848723928,"reason":"most starts in last 5"},"homeGoalie":{"id":8476434,"name":"John Gibson","sv_reg":0.8989775325969249,"sv_cur":0.8687150837988826,"shots_cur":358,"shots_w":2224.5,"mult":1.0191298337295767,"reason":"most starts in last 5"},"lines":{"total":5.5,"p_over":0.5129,"p_home":0.5851,"DET":3.137,"CGY":2.61}},{"id":2026020438,"away":"FLA","home":"NYI","start":"2026-12-02T00:00:00Z","venue":"UBS Arena","state":"FUT","awayName":"Panthers","homeName":"Islanders","awayGoalie":{"id":8474593,"name":"Jacob Markstrom","sv_reg":0.8942455923010285,"sv_cur":0.8960674157303371,"shots_cur":356,"shots_w":2076.0,"mult":1.0668663585932368,"reason":"most starts in last 5"},"homeGoalie":{"id":8478009,"name":"Ilya Sorokin","sv_reg":0.9062046073966458,"sv_cur":0.9186046511627907,"shots_cur":516,"shots_w":2893.5,"mult":0.9462220170000228,"reason":"most starts in last 5"},"lines":{"total":5.5,"p_over":0.5162,"p_home":0.4501,"NYI":2.729,"FLA":3.037}},{"id":2026020439,"away":"VAN","home":"WSH","start":"2026-12-02T00:00:00Z","venue":"Capital One Arena","state":"FUT","awayName":"Canucks","homeName":"Capitals","awayGoalie":{"id":8482447,"name":"Leevi Meril\u00e4inen","sv_reg":0.8904480299268842,"sv_cur":0.8843648208469055,"shots_cur":614,"shots_w":1218.5,"mult":1.105176738555522,"reason":"most starts in last 5"},"homeGoalie":{"id":8480313,"name":"Logan Thompson","sv_reg":0.9044303340463238,"sv_cur":0.8790697674418605,"shots_cur":430,"shots_w":2603.0,"mult":0.9641211532118693,"reason":"most starts in last 5"},"lines":{"total":6.5,"p_over":0.5299,"p_home":0.7356,"WSH":4.267,"VAN":2.597}},{"id":2026020437,"away":"SJS","home":"NJD","start":"2026-12-02T00:30:00Z","venue":"Prudential Center","state":"FUT","awayName":"Sharks","homeName":"Devils","awayGoalie":{"id":8477968,"name":"Alex Nedeljkovic","sv_reg":0.8961028096145508,"sv_cur":0.8830409356725146,"shots_cur":342,"shots_w":1918.0,"mult":1.048130471215059,"reason":"most starts in last 5"},"homeGoalie":{"id":8476945,"name":"Connor Hellebuyck","sv_reg":0.9042404125749341,"sv_cur":0.9066666666666666,"shots_cur":300,"shots_w":2679.0,"mult":0.9660371095583593,"reason":"most starts in last 5"},"lines":{"total":6.5,"p_over":0.5054,"p_home":0.6985,"NJD":4.035,"SJS":2.669}},{"id":2026020440,"away":"COL","home":"BOS","start":"2026-12-02T01:00:00Z","venue":"TD Garden","state":"FUT","awayName":"Avalanche","homeName":"Bruins","awayGoalie":{"id":8478406,"name":"Mackenzie Blackwood","sv_reg":0.9050356531816137,"sv_cur":0.9077868852459017,"shots_cur":488,"shots_w":2195.5,"mult":0.9580146028022464,"reason":"most starts in last 5"},"homeGoalie":{"id":8480280,"name":"Jeremy Swayman","sv_reg":0.9013099584565686,"sv_cur":0.8991935483870968,"shots_cur":496,"shots_w":2883.0,"mult":0.9955999711195009,"reason":"most starts in last 5"},"lines":{"total":6.5,"p_over":0.4556,"p_home":0.4757,"BOS":3.115,"COL":3.272}},{"id":2026020441,"away":"BUF","home":"EDM","start":"2026-12-02T01:00:00Z","venue":"Rogers Place","state":"FUT","awayName":"Sabres","homeName":"Oilers","awayGoalie":{"id":8480045,"name":"Ukko-Pekka Luukkonen","sv_reg":0.8969392692990772,"sv_cur":0.8777506112469438,"shots_cur":409,"shots_w":2084.0,"mult":1.0396921402068526,"reason":"most starts in last 5"},"homeGoalie":{"id":8482221,"name":"Devon Levi","sv_reg":0.8963696634019567,"sv_cur":0.8905852417302799,"shots_cur":393,"shots_w":522.0,"mult":1.045438410102515,"reason":"most starts in last 5"},"lines":{"total":6.5,"p_over":0.4946,"p_home":0.5703,"EDM":3.55,"BUF":3.085}},{"id":2026020442,"away":"DAL","home":"SEA","start":"2026-12-02T02:40:00Z","venue":"Climate Pledge Arena","state":"FUT","awayName":"Stars","homeName":"Kraken","awayGoalie":{"id":8479979,"name":"Jake Oettinger","sv_reg":0.9031882204480024,"sv_cur":0.9104166666666667,"shots_cur":480,"shots_w":2657.5,"mult":0.9766517818677676,"reason":"most starts in last 5"},"homeGoalie":{"id":8478916,"name":"Joey Daccord","sv_reg":0.898432593918397,"sv_cur":0.8821752265861027,"shots_cur":331,"shots_w":2437.5,"mult":1.0246272570168644,"reason":"most starts in last 5"},"lines":{"total":5.5,"p_over":0.53,"p_home":0.3858,"SEA":2.567,"DAL":3.284}},{"id":2026020443,"away":"MIN","home":"ANA","start":"2026-12-02T03:00:00Z","venue":"Honda Center","state":"FUT","awayName":"Wild","homeName":"Ducks","awayGoalie":{"id":8482661,"name":"Jesper Wallstedt","sv_reg":0.9092500644681514,"sv_cur":0.919047619047619,"shots_cur":630,"shots_w":1675.5,"mult":0.9154989883639236,"reason":"most starts in last 5"},"homeGoalie":{"id":8480843,"name":"Lukas Dostal","sv_reg":0.8922034119074153,"sv_cur":0.8559556786703602,"shots_cur":361,"shots_w":2686.5,"mult":1.0874681813212919,"reason":"most starts in last 5"},"lines":{"total":6.5,"p_over":0.4946,"p_home":0.4128,"ANA":3.028,"MIN":3.606}},{"id":2026020444,"away":"VGK","home":"LAK","start":"2026-12-02T03:00:00Z","venue":"Crypto.com Arena","state":"FUT","awayName":"Golden Knights","homeName":"Kings","awayGoalie":{"id":8479394,"name":"Carter Hart","sv_reg":0.8961281520370477,"sv_cur":0.8868421052631579,"shots_cur":380,"shots_w":802.0,"mult":1.047874813048223,"reason":"most starts in last 5"},"homeGoalie":{"id":8475311,"name":"Darcy Kuemper","sv_reg":0.9000859785106319,"sv_cur":0.891358024691358,"shots_cur":405,"shots_w":2272.5,"mult":1.0079476647648538,"reason":"most starts in last 5"},"lines":{"total":6.5,"p_over":0.4533,"p_home":0.4671,"LAK":3.08,"VGK":3.293}}],"rows":[{"id":8482445,"name":"Devin Cooley","team":"CGY","opp":"DET","home":false,"game":2026020436,"start":"2026-12-02T00:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/CGY/8482445.png","reason":"listed by Kalshi","our_pick":"Dustin Wolf","shots":28.57,"sv":0.9021,"saves":25.77,"lo":17,"hi":35,"opp_sf":27.98,"team_sa":29.76,"home_mult":1.024,"sv_shots":1199,"probs":{"20":0.8158,"25":0.5479,"30":0.2791},"kalshi":[{"n":26,"bid":0.12,"ask":0.54,"mid":0.33,"spread":0.42,"name":"Devin Cooley","model":0.4896}],"kalshi_other":[],"season":{"starts":12,"saves_avg":26.6,"sv":0.9062,"last5":[["11-08","PHI",32,35],["11-11","NYR",21,23],["11-15","ANA",28,33],["11-23","OTT",29,31],["11-27","NJD",29,33]]},"market_goals_against":3.137},{"id":8480193,"name":"Daniil Tarasov","team":"DET","opp":"CGY","home":true,"game":2026020436,"start":"2026-12-02T00:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/DET/8480193.png","reason":"listed by Kalshi","our_pick":"John Gibson","shots":25.9,"sv":0.8976,"saves":23.25,"lo":15,"hi":32,"opp_sf":27.92,"team_sa":26.61,"home_mult":0.976,"sv_shots":1470,"probs":{"20":0.7056,"25":0.3981,"30":0.1631},"kalshi":[{"n":23,"bid":0.48,"ask":0.55,"mid":0.515,"spread":0.07,"name":"Daniil Tarasov","model":0.5203}],"kalshi_other":[],"season":{"starts":9,"saves_avg":26.0,"sv":0.9323,"last5":[["11-05","VGK",31,33],["11-07","COL",25,29],["11-14","TBL",32,32],["11-18","BOS",27,30],["11-25","VAN",25,26]]},"market_goals_against":2.61},{"id":8474593,"name":"Jacob Markstrom","team":"FLA","opp":"NYI","home":false,"game":2026020438,"start":"2026-12-02T00:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/FLA/8474593.png","reason":"most starts in last 5","our_pick":null,"shots":25.71,"sv":0.8924,"saves":22.94,"lo":15,"hi":31,"opp_sf":27.01,"team_sa":25.89,"home_mult":1.024,"sv_shots":2076,"probs":{"20":0.6895,"25":0.3795,"30":0.1509},"kalshi":[],"kalshi_other":[],"season":{"starts":15,"saves_avg":21.3,"sv":0.8961,"last5":[["11-14","STL",24,25],["11-17","EDM",13,17],["11-21","BUF",16,19],["11-25","OTT",25,28],["11-27","WSH",24,26]]},"market_goals_against":2.729},{"id":8478009,"name":"Ilya Sorokin","team":"NYI","opp":"FLA","home":true,"game":2026020438,"start":"2026-12-02T00:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/NYI/8478009.png","reason":"most starts in last 5","our_pick":null,"shots":27.04,"sv":0.9049,"saves":24.46,"lo":16,"hi":33,"opp_sf":28.4,"team_sa":28.11,"home_mult":0.976,"sv_shots":2894,"probs":{"20":0.7636,"25":0.4715,"30":0.2159},"kalshi":[{"n":25,"bid":0.49,"ask":0.52,"mid":0.505,"spread":0.03,"name":"Ilya Sorokin","model":0.4715}],"kalshi_other":[],"season":{"starts":18,"saves_avg":26.3,"sv":0.9186,"last5":[["11-17","CBJ",28,29],["11-21","DET",19,21],["11-23","TOR",28,31],["11-25","STL",21,23],["11-28","PHI",21,22]]},"market_goals_against":3.037},{"id":8480947,"name":"Kevin Lankinen","team":"VAN","opp":"WSH","home":false,"game":2026020439,"start":"2026-12-02T00:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/VAN/8480947.png","reason":"listed by Kalshi","our_pick":"Leevi Meril\u00e4inen","shots":29.6,"sv":0.8837,"saves":26.15,"lo":18,"hi":35,"opp_sf":28.7,"team_sa":30.66,"home_mult":1.024,"sv_shots":2196,"probs":{"20":0.8291,"25":0.5691,"30":0.2984},"kalshi":[{"n":27,"bid":0.12,"ask":0.48,"mid":0.3,"spread":0.36,"name":"Kevin Lankinen","model":0.4542}],"kalshi_other":[],"season":{"starts":8,"saves_avg":21.9,"sv":0.8102,"last5":[["10-08","CAR",12,18],["10-11","NYR",19,25],["10-17","TBL",31,35],["10-22","DET",26,31],["11-03","ANA",17,22]]},"market_goals_against":4.267},{"id":8480313,"name":"Logan Thompson","team":"WSH","opp":"VAN","home":true,"game":2026020439,"start":"2026-12-02T00:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/WSH/8480313.png","reason":"most starts in last 5","our_pick":null,"shots":24.15,"sv":0.9028,"saves":21.8,"lo":14,"hi":30,"opp_sf":24.05,"team_sa":27.33,"home_mult":0.976,"sv_shots":2603,"probs":{"20":0.6246,"25":0.3108,"30":0.1096},"kalshi":[{"n":21,"bid":0.46,"ask":0.47,"mid":0.465,"spread":0.01,"name":"Logan Thompson","model":0.5588}],"kalshi_other":[],"season":{"starts":17,"saves_avg":22.2,"sv":0.8791,"last5":[["11-12","NJD",24,28],["11-17","TBL",20,24],["11-19","BUF",2,5],["11-25","PHI",18,21],["11-27","FLA",28,31]]},"market_goals_against":2.597},{"id":8482137,"name":"Yaroslav Askarov","team":"SJS","opp":"NJD","home":false,"game":2026020437,"start":"2026-12-02T00:30:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/SJS/8482137.png","reason":"listed by Kalshi","our_pick":"Alex Nedeljkovic","shots":30.95,"sv":0.8904,"saves":27.56,"lo":19,"hi":37,"opp_sf":31.31,"team_sa":30.12,"home_mult":1.024,"sv_shots":2052,"probs":{"20":0.8716,"25":0.6431,"30":0.3717},"kalshi":[{"n":30,"bid":0.39,"ask":0.95,"mid":0.67,"spread":0.56,"name":"Yaroslav Askarov","model":0.3717}],"kalshi_other":[],"season":{"starts":18,"saves_avg":26.4,"sv":0.8929,"last5":[["11-11","PIT",34,36],["11-14","UTA",27,32],["11-17","CGY",24,28],["11-23","MIN",26,29],["11-27","VGK",27,28]]},"market_goals_against":4.035},{"id":8476945,"name":"Connor Hellebuyck","team":"NJD","opp":"SJS","home":true,"game":2026020437,"start":"2026-12-02T00:30:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/NJD/8476945.png","reason":"most starts in last 5","our_pick":null,"shots":25.28,"sv":0.9027,"saves":22.82,"lo":15,"hi":31,"opp_sf":26.8,"team_sa":26.58,"home_mult":0.976,"sv_shots":2679,"probs":{"20":0.6827,"25":0.3718,"30":0.1459},"kalshi":[{"n":23,"bid":0.01,"ask":0.95,"mid":0.48,"spread":0.94,"name":"Connor Hellebuyck","model":0.4934}],"kalshi_other":[],"season":{"starts":12,"saves_avg":22.7,"sv":0.9067,"last5":[["11-18","MTL",25,28],["11-21","STL",2,6],["11-23","CBJ",19,21],["11-25","CBJ",22,24],["11-28","WPG",31,32]]},"market_goals_against":2.669},{"id":8478406,"name":"Mackenzie Blackwood","team":"COL","opp":"BOS","home":false,"game":2026020440,"start":"2026-12-02T01:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/COL/8478406.png","reason":"most starts in last 5","our_pick":null,"shots":26.46,"sv":0.9034,"saves":23.91,"lo":16,"hi":33,"opp_sf":27.42,"team_sa":26.78,"home_mult":1.024,"sv_shots":2196,"probs":{"20":0.7381,"25":0.438,"30":0.1908},"kalshi":[],"kalshi_other":[],"season":{"starts":18,"saves_avg":23.9,"sv":0.9112,"last5":[["11-10","TOR",28,31],["11-14","MTL",25,26],["11-18","UTA",25,28],["11-25","MTL",28,28],["11-27","MIN",19,22]]},"market_goals_against":3.115},{"id":8480280,"name":"Jeremy Swayman","team":"BOS","opp":"COL","home":true,"game":2026020440,"start":"2026-12-02T01:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/BOS/8480280.png","reason":"most starts in last 5","our_pick":null,"shots":29.09,"sv":0.9001,"saves":26.18,"lo":18,"hi":35,"opp_sf":31.82,"team_sa":28.24,"home_mult":0.976,"sv_shots":2883,"probs":{"20":0.8302,"25":0.5708,"30":0.3},"kalshi":[{"n":26,"bid":0.45,"ask":0.49,"mid":0.47,"spread":0.04,"name":"Jeremy Swayman","model":0.513}],"kalshi_other":[],"season":{"starts":19,"saves_avg":23.5,"sv":0.8992,"last5":[["11-14","MIN",19,24],["11-18","DET",21,22],["11-21","WSH",31,36],["11-25","WPG",14,17],["11-27","TOR",15,18]]},"market_goals_against":3.272},{"id":8481551,"name":"Colten Ellis","team":"BUF","opp":"EDM","home":false,"game":2026020441,"start":"2026-12-02T01:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/BUF/8481551.png","reason":"listed by Kalshi","our_pick":"Ukko-Pekka Luukkonen","shots":27.08,"sv":0.8954,"saves":24.25,"lo":16,"hi":33,"opp_sf":26.81,"team_sa":28.46,"home_mult":1.024,"sv_shots":636,"probs":{"20":0.754,"25":0.4588,"30":0.2062},"kalshi":[{"n":25,"bid":0.05,"ask":0.93,"mid":0.49,"spread":0.88,"name":"Colten Ellis","model":0.4588}],"kalshi_other":[],"season":{"starts":7,"saves_avg":21.9,"sv":0.8844,"last5":[["10-12","FLA",7,9],["10-27","SJS",23,23],["10-29","ANA",29,35],["11-04","OTT",28,30],["11-08","VGK",22,26]]},"market_goals_against":3.55},{"id":8482221,"name":"Devon Levi","team":"EDM","opp":"BUF","home":true,"game":2026020441,"start":"2026-12-02T01:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/EDM/8482221.png","reason":"most starts in last 5","our_pick":null,"shots":25.72,"sv":0.8934,"saves":22.98,"lo":15,"hi":31,"opp_sf":27.38,"team_sa":26.8,"home_mult":0.976,"sv_shots":522,"probs":{"20":0.6912,"25":0.3814,"30":0.1521},"kalshi":[{"n":23,"bid":0.42,"ask":0.47,"mid":0.445,"spread":0.05,"name":"Devon Levi","model":0.5033}],"kalshi_other":[],"season":{"starts":15,"saves_avg":23.4,"sv":0.8931,"last5":[["11-17","FLA",20,22],["11-19","TBL",18,20],["11-21","CAR",29,36],["11-24","VGK",22,26],["11-28","SEA",20,22]]},"market_goals_against":3.085},{"id":8479979,"name":"Jake Oettinger","team":"DAL","opp":"SEA","home":false,"game":2026020442,"start":"2026-12-02T02:40:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/DAL/8479979.png","reason":"most starts in last 5","our_pick":null,"shots":24.64,"sv":0.9016,"saves":22.22,"lo":15,"hi":30,"opp_sf":25.61,"team_sa":25.37,"home_mult":1.024,"sv_shots":2658,"probs":{"20":0.6492,"25":0.3357,"30":0.1239},"kalshi":[],"kalshi_other":[],"season":{"starts":20,"saves_avg":21.9,"sv":0.9104,"last5":[["11-17","VGK",24,27],["11-19","VGK",27,30],["11-22","PIT",33,33],["11-25","NSH",24,25],["11-28","UTA",35,39]]},"market_goals_against":2.567},{"id":8478916,"name":"Joey Daccord","team":"SEA","opp":"DAL","home":true,"game":2026020442,"start":"2026-12-02T02:40:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/SEA/8478916.png","reason":"most starts in last 5","our_pick":null,"shots":26.09,"sv":0.8975,"saves":23.41,"lo":15,"hi":32,"opp_sf":25.65,"team_sa":29.32,"home_mult":0.976,"sv_shots":2438,"probs":{"20":0.714,"25":0.4081,"30":0.1699},"kalshi":[],"kalshi_other":[],"season":{"starts":12,"saves_avg":22.7,"sv":0.8803,"last5":[["11-07","NYR",7,10],["11-14","CAR",10,14],["11-23","ANA",24,26],["11-25","CHI",16,18],["11-28","EDM",25,28]]},"market_goals_against":3.284},{"id":8482661,"name":"Jesper Wallstedt","team":"MIN","opp":"ANA","home":false,"game":2026020443,"start":"2026-12-02T03:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/MIN/8482661.png","reason":"most starts in last 5","our_pick":null,"shots":27.37,"sv":0.9075,"saves":24.84,"lo":17,"hi":34,"opp_sf":28.4,"team_sa":27.35,"home_mult":1.024,"sv_shots":1676,"probs":{"20":0.7796,"25":0.4939,"30":0.2335},"kalshi":[],"kalshi_other":[],"season":{"starts":24,"saves_avg":24.1,"sv":0.919,"last5":[["11-17","NSH",25,28],["11-19","CGY",22,23],["11-21","VAN",24,27],["11-25","UTA",17,21],["11-27","COL",28,31]]},"market_goals_against":3.028},{"id":8480843,"name":"Lukas Dostal","team":"ANA","opp":"MIN","home":true,"game":2026020443,"start":"2026-12-02T03:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/ANA/8480843.png","reason":"most starts in last 5","our_pick":null,"shots":26.49,"sv":0.8907,"saves":23.6,"lo":16,"hi":32,"opp_sf":28.73,"team_sa":26.86,"home_mult":0.976,"sv_shots":2686,"probs":{"20":0.723,"25":0.4191,"30":0.1775},"kalshi":[],"kalshi_other":[],"season":{"starts":14,"saves_avg":21.9,"sv":0.8547,"last5":[["11-06","CGY",8,11],["11-14","NYI",19,25],["11-19","COL",23,27],["11-23","SEA",18,21],["11-28","LAK",27,32]]},"market_goals_against":3.606},{"id":8479394,"name":"Carter Hart","team":"VGK","opp":"LAK","home":false,"game":2026020444,"start":"2026-12-02T03:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/VGK/8479394.png","reason":"most starts in last 5","our_pick":null,"shots":25.62,"sv":0.8931,"saves":22.88,"lo":15,"hi":31,"opp_sf":27.55,"team_sa":25.23,"home_mult":1.024,"sv_shots":802,"probs":{"20":0.6861,"25":0.3756,"30":0.1483},"kalshi":[],"kalshi_other":[],"season":{"starts":15,"saves_avg":22.5,"sv":0.8868,"last5":[["11-11","UTA",14,17],["11-15","VAN",21,26],["11-21","WPG",26,30],["11-24","EDM",21,24],["11-27","SJS",29,32]]},"market_goals_against":3.08},{"id":8475311,"name":"Darcy Kuemper","team":"LAK","opp":"VGK","home":true,"game":2026020444,"start":"2026-12-02T03:00:00Z","state":"FUT","headshot":"https://assets.nhle.com/mugs/nhl/20262027/LAK/8475311.png","reason":"most starts in last 5","our_pick":null,"shots":27.1,"sv":0.8985,"saves":24.35,"lo":16,"hi":33,"opp_sf":29.04,"team_sa":27.6,"home_mult":0.976,"sv_shots":2272,"probs":{"20":0.7586,"25":0.4648,"30":0.2107},"kalshi":[],"kalshi_other":[],"season":{"starts":15,"saves_avg":24.1,"sv":0.8914,"last5":[["11-12","NYI",16,20],["11-17","BOS",29,29],["11-19","TOR",24,27],["11-23","MTL",29,30],["11-27","ANA",25,28]]},"market_goals_against":3.293}],"fit":{"n":700,"mae":4.967433163519872,"mae_goalie_avg":5.547936951408291,"mae_league":5.10555918367347,"cover80":0.8571428571428571,"bins":[{"lo":21,"hi":23,"n":170,"pred":22.319505621304433,"obs":22.011764705882353},{"lo":23,"hi":25,"n":346,"pred":23.944405997593798,"obs":23.872832369942195},{"lo":25,"hi":27,"n":147,"pred":25.712765670037054,"obs":25.959183673469386}],"over_brier":0.250650830576669,"params":{"home":0.9762896911121117,"away":1.0239981574434003,"share":0.9737375527082237,"k":30,"shrink":0.6,"lg_shots":26.695714285714285},"lg_sv":0.8958499931063009},"kalshi":{"enabled":true,"markets":10,"fetched":"2026-12-01T12:22-05:00"},"results":null,"lines":[20,25,30]};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const pct = (v, d = 0) => (v * 100).toFixed(d) + "%";
+const fmtTime = iso => new Date(iso).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+const fmtClock = d => d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+const sv3 = v => v == null ? "–" : v.toFixed(3).replace(/^0/, "");
+const signed = v => (v >= 0 ? "+" : "−") + Math.abs(v);
+
+$("#theme").onclick = () => {
+  const r = document.documentElement;
+  const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark";
+};
+const games = new Map(DATA.games.map(g => [g.id, g]));
+const dateLabel = new Date(DATA.date + "T12:00:00").toLocaleDateString([], {weekday: "long", month: "long", day: "numeric", year: "numeric"});
+$("#subtitle").textContent = `${dateLabel} · ${DATA.games.length} game${DATA.games.length === 1 ? "" : "s"}`;
+
+function gameStatus(g, now = new Date()) {
+  if (["FINAL", "OFF"].includes(g.state)) return "final";
+  const m = (now - new Date(g.start)) / 60000;
+  return m < 0 ? "upcoming" : m < 165 ? "live" : "final";
+}
+function statusLabel(g) {
+  const st = gameStatus(g), m = (new Date(g.start) - new Date()) / 60000;
+  if (st === "live") return `<span class="status live">Live</span>`;
+  if (st === "final") return `<span class="status">Final</span>`;
+  if (m < 60) return `<span class="status">Starts in ${Math.max(1, Math.round(m))} min</span>`;
+  if (m < 720) return `<span class="status">Starts in ${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m</span>`;
+  return `<span class="status">${fmtTime(g.start)}</span>`;
+}
+function renderFresh() {
+  const built = new Date(DATA.generated), next = DATA.next_update ? new Date(DATA.next_update) : null;
+  const age = (new Date() - built) / 60000, late = next && new Date() - next > 20 * 60000;
+  const ago = age < 1 ? "just now" : age < 60 ? `${Math.round(age)} min ago` : `${(age / 60).toFixed(1)} h ago`;
+  const k = DATA.kalshi?.fetched ? ` · Kalshi ${fmtClock(new Date(DATA.kalshi.fetched))}` : "";
+  $("#fresh").classList.toggle("stale", !!late);
+  $("#fresh").textContent = `Updated ${ago} (${fmtClock(built)})` + (next ? (late ? ` · the ${fmtClock(next)} update is late` : ` · next update ${fmtClock(next)}`) : "") + k;
+}
+
+const rows = DATA.rows.map(r => {
+  const k = r.kalshi[0];
+  return {...r, kline: k ? k.n : null, kmid: k ? k.mid : null, kmodel: k ? k.model : null, gap: k ? k.model - k.mid : null};
+});
+const byGame = {};
+rows.forEach(r => (byGame[r.game] = byGame[r.game] || []).push(r));
+
+function renderKpis() {
+  const up = rows.filter(r => gameStatus(games.get(r.game)) === "upcoming");
+  const pool = up.length ? up : rows;
+  const most = [...pool].sort((a, b) => b.saves - a.saves)[0], few = [...pool].sort((a, b) => a.saves - b.saves)[0];
+  const gaps = pool.filter(r => r.gap != null).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+  const g = gaps[0];
+  const tiles = [
+    ["Games today", DATA.games.length, `${rows.length} starting goalies`],
+    ["Most projected saves", most ? most.saves.toFixed(1) : "–", most ? `${most.name} (${most.team} ${most.home ? "vs" : "@"} ${most.opp})` : ""],
+    ["Fewest projected saves", few ? few.saves.toFixed(1) : "–", few ? `${few.name} (${few.team} ${few.home ? "vs" : "@"} ${few.opp})` : ""],
+    ["Biggest gap vs Kalshi", g ? `${signed(Math.round(g.gap * 100))} pts` : "–", g ? `${g.name} ${g.kline}+ saves: model ${pct(g.kmodel)} vs Kalshi ${pct(g.kmid)}` : "no Kalshi lines yet"],
+  ];
+  $("#kpis").innerHTML = tiles.map(([l, v, n]) => `<div class="card kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="note" title="${esc(n)}">${esc(n)}</div></div>`).join("");
+}
+
+function kalText(r) {
+  if (!r.kalshi.length) return `<div class="kal muted">No Kalshi line for him yet.</div>`;
+  return r.kalshi.map(k => {
+    const gap = Math.round((k.model - k.mid) * 100);
+    const thin = k.spread != null && k.spread > 0.12;
+    return `<div class="kal">Kalshi <b>${k.n}+ saves</b>: ${Math.round(k.mid * 100)}¢ <span class="muted">(bid ${Math.round(k.bid * 100)}¢ / ask ${k.ask ? Math.round(k.ask * 100) + "¢" : "–"})</span><br>
+      Model ${pct(k.model)} · <span class="gap ${gap > 0 ? "up" : gap < 0 ? "down" : ""}">${gap > 0 ? "▲ " : gap < 0 ? "▼ " : ""}${signed(gap)} pts</span>${thin ? ` <span class="muted">· wide spread, price is rough</span>` : ""}</div>`;
+  }).join("");
+}
+function goalieHtml(r) {
+  const max = 45, l = r.lo / max * 100, w = (r.hi - r.lo) / max * 100, m = r.saves / max * 100;
+  const s = r.season;
+  return `<div class="gk">
+    <div class="who"><img src="${esc(r.headshot)}" alt="" onerror="this.style.visibility='hidden'">
+      <div style="min-width:0"><div class="nm">${esc(r.name)}${r.reason === "listed by Kalshi" ? `<span class="tag k" title="Kalshi lists him for this game">Kalshi starter</span>` : `<span class="tag" title="${esc(r.reason || "")}">projected</span>`}</div>
+      <div class="meta">${r.team} ${r.home ? "vs" : "@"} ${r.opp}${r.our_pick ? ` · our pick was ${esc(r.our_pick)}` : ""}</div></div></div>
+    <div class="proj"><span class="v">${r.saves.toFixed(1)}</span><span class="u">projected saves</span></div>
+    <div class="range" title="80% of the time he should make between ${r.lo} and ${r.hi} saves"><div class="band" style="left:${l}%;width:${w}%"></div><div class="mark" style="left:${m}%"></div></div>
+    <div class="range-lab"><span>80% range: ${r.lo}–${r.hi}</span><span>0–${max}</span></div>
+    <div class="facts">Faces ~<b>${r.shots.toFixed(1)}</b> shots · save % <b>${sv3(r.sv)}</b></div>
+    <div class="chances">${DATA.lines.map(n => `<span>${n}+ saves <b>${pct(r.probs[n])}</b></span>`).join("")}</div>
+    ${kalText(r)}
+    <details class="more"><summary>Details</summary><div class="kv">
+      <span>${r.opp} shots for per game</span><b>${r.opp_sf.toFixed(1)}</b>
+      <span>${r.team} shots allowed per game</span><b>${r.team_sa.toFixed(1)}</b>
+      <span>${r.home ? "Home" : "Away"} factor</span><b>×${r.home_mult.toFixed(2)}</b>
+      <span>Save % sample</span><b>${r.sv_shots.toLocaleString()} shots + 1,200 league-avg</b>
+      ${r.market_goals_against != null ? `<span>Market expects ${r.opp} to score</span><b>${r.market_goals_against.toFixed(1)} goals</b>` : ""}
+      <span>This season</span><b>${s.starts} starts · ${s.saves_avg ?? "–"} saves/start · ${sv3(s.sv)}</b>
+      ${s.last5.length ? `<span>Last ${s.last5.length} starts</span><b>${s.last5.slice().reverse().map(([d, o, sv, sa]) => `${sv}/${sa} v ${o}`).join(" · ")}</b>` : ""}
+    </div></details>
+  </div>`;
+}
+
+function renderGames() {
+  $("#games").innerHTML = DATA.games.map(g => {
+    const rs = byGame[g.id] || [];
+    const away = rs.find(r => !r.home), home = rs.find(r => r.home);
+    return `<div class="card gcard ${gameStatus(g) !== "upcoming" ? "started" : ""}">
+      <div class="gh"><b>${g.away} <span class="muted" style="font-weight:400">@</span> ${g.home}</b><span class="muted" style="font-size:12px">${fmtTime(g.start)} ${statusLabel(g)}</span></div>
+      <div class="pair">${away ? goalieHtml(away) : `<div class="empty">No projected starter</div>`}${home ? goalieHtml(home) : `<div class="empty">No projected starter</div>`}</div>
+    </div>`;
+  }).join("") || `<div class="card empty">No NHL games today.</div>`;
+}
+
+const sortState = {k: "saves", dir: -1};
+function renderTable() {
+  const f = {name: r => r.name, opp: r => r.opp, start: r => r.start, saves: r => r.saves, shots: r => r.shots, sv: r => r.sv,
+             kmid: r => r.kmid ?? -1, kmodel: r => r.kmodel ?? -1, gap: r => r.gap ?? -9}[sortState.k];
+  const list = [...rows].sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * sortState.dir; });
+  $("#tbl tbody").innerHTML = list.map(r => `<tr>
+    <td><b>${esc(r.name)}</b> <span class="muted">${r.team}</span>${r.reason === "listed by Kalshi" ? ` <span class="tag k">Kalshi</span>` : ""}</td>
+    <td>${r.home ? "vs" : "@"} ${r.opp}</td><td>${fmtTime(r.start)}</td>
+    <td class="r"><b>${r.saves.toFixed(1)}</b></td><td class="r">${r.lo}–${r.hi}</td><td class="r">${r.shots.toFixed(1)}</td><td class="r">${sv3(r.sv)}</td>
+    <td class="r">${r.kline != null ? r.kline + "+" : "–"}</td><td class="r">${r.kmid != null ? Math.round(r.kmid * 100) + "¢" : "–"}</td>
+    <td class="r">${r.kmodel != null ? pct(r.kmodel) : "–"}</td>
+    <td class="r ${r.gap > 0 ? "up" : r.gap < 0 ? "down" : ""}">${r.gap != null ? signed(Math.round(r.gap * 100)) + " pts" : "–"}</td></tr>`).join("");
+  document.querySelectorAll("#tbl th[data-k]").forEach(th => {
+    th.querySelector(".arrow")?.remove();
+    if (th.dataset.k === sortState.k) th.insertAdjacentHTML("beforeend", `<span class="arrow"> ${sortState.dir > 0 ? "▲" : "▼"}</span>`);
+    th.onclick = () => { if (sortState.k === th.dataset.k) sortState.dir *= -1; else { sortState.k = th.dataset.k; sortState.dir = ["name", "opp", "start"].includes(th.dataset.k) ? 1 : -1; } renderTable(); };
+  });
+}
+
+function renderResults() {
+  const r = DATA.results, el = $("#results");
+  if (!r) { el.innerHTML = `<h2>How the projections did</h2><p class="muted" style="font-size:13px">The track record starts once tonight's games are final: each projection is frozen at puck drop and compared with the real saves the next day.</p>`; return; }
+  const day = new Date(r.day + "T12:00:00").toLocaleDateString([], {weekday: "long", month: "short", day: "numeric"});
+  el.innerHTML = `<h2>How the projections did · ${day}</h2>
+    <div class="sub" style="margin-bottom:8px">Over ${r.nights} night${r.nights === 1 ? "" : "s"} (${r.n} starts): off by <b>${r.mae}</b> saves on average · ${pct(r.in_range)} landed inside the 80% range
+      ${r.kalshi_n ? ` · on ${r.kalshi_n} Kalshi lines, model Brier ${r.kalshi_brier_model} vs Kalshi ${r.kalshi_brier_market} (lower is better)` : ""}</div>
+    <div class="tablewrap"><table><thead><tr><th>Goalie</th><th>Matchup</th><th class="r">Projected</th><th class="r">80% range</th><th class="r">Actual</th><th class="r">Shots</th><th class="r">Off by</th></tr></thead><tbody>
+      ${r.rows.map(x => `<tr><td><b>${esc(x.name)}</b> <span class="muted">${x.team}</span>${x.started ? "" : ` <span class="tag">relieved</span>`}</td><td>vs ${x.opp}</td>
+        <td class="r">${x.saves.toFixed(1)}</td><td class="r">${x.lo}–${x.hi}</td><td class="r"><b>${x.actual}</b></td><td class="r">${x.sa}</td>
+        <td class="r ${x.lo <= x.actual && x.actual <= x.hi ? "" : "down"}">${signed(Math.round((x.actual - x.saves) * 10) / 10)}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+function renderMethod() {
+  const f = DATA.fit, p = f.params || {};
+  $("#m-home").textContent = (p.home ?? 1).toFixed(3);
+  $("#m-away").textContent = (p.away ?? 1).toFixed(3);
+  $("#m-shrink").textContent = Math.round((1 - (p.shrink ?? 1)) * 100) + "%";
+  $("#m-lgshots").textContent = (p.lg_shots ?? 0).toFixed(1);
+  $("#m-share").textContent = pct(p.share ?? 1, 1);
+  $("#m-lgsv").textContent = sv3(f.lg_sv);
+  $("#backtest").innerHTML = f.n ? `<p>Pre-game projections for <b>${f.n}</b> starts this season, using only data available before each game:</p>
+    <table><tbody>
+      <tr><td>Average miss, this model</td><td class="r"><b>${f.mae.toFixed(2)} saves</b></td></tr>
+      <tr><td>Average miss, league average every night</td><td class="r">${f.mae_league.toFixed(2)} saves</td></tr>
+      <tr><td>Average miss, goalie's own season average</td><td class="r">${f.mae_goalie_avg.toFixed(2)} saves</td></tr>
+      <tr><td>Actual saves inside the 80% range</td><td class="r">${pct(f.cover80)}</td></tr>
+    </tbody></table>
+    <p>The model beats the simple guesses, but only by a little: most of a goalie's saves come down to how the game goes. A goalie projected for 24 saves can easily make 18 or 31. Kalshi often knows the confirmed starter before this page does.</p>` : `<p>Not enough games yet.</p>`;
+}
+
+renderKpis(); renderGames(); renderTable(); renderResults(); renderMethod(); renderFresh();
+setInterval(() => { renderFresh(); renderGames(); renderKpis(); }, 60000);
+</script>
+</body>
+</html>
