@@ -108,6 +108,20 @@
   .dots button.on { background: var(--accent); }
   .ring { width: 72px; height: 72px; flex: 0 0 auto; }
 
+  /* 71%+ on Kalshi lines */
+  .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+  .picks .col { min-width: 0; }
+  .prow { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 92px; gap: 10px; align-items: center; padding: 7px 6px; border-bottom: 1px solid var(--grid); cursor: pointer; }
+  .prow:hover { background: var(--surface-2); }
+  .prow img { width: 36px; height: 27px; object-fit: cover; object-position: top; border-radius: 4px; background: var(--surface-2); }
+  .prow .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .pv { text-align: right; font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .prow .pv b { color: var(--ink); font-size: 14px; }
+  .prow .sub2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phead { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 92px; gap: 10px; padding: 0 6px 6px; font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--axis); }
+  .phead span:last-child { text-align: right; }
+  #safeHead .sub2 { font-weight: 400; display: block; margin-top: 4px; }
+
   /* legend */
   .legend { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
   .legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -202,6 +216,8 @@
   .imp span:last-child { text-align: right; color: var(--muted); }
 
   @media (max-width: 900px) {
+    .picks { grid-template-columns: 1fr; }
+    .picks .col + .col .phead { display: none; }
     .slide { grid-template-columns: 1fr; text-align: center; padding: 8px 44px; gap: 10px; }
     .rank { text-align: center; width: auto; font-size: 40px; }
     .slide .hs { margin: 0 auto; }
@@ -225,13 +241,19 @@
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .why { grid-template-columns: minmax(0, 1fr) 90px 50px; }
     .drawer { padding: 16px 16px 40px; }
+    .prow { grid-template-columns: 32px minmax(0, 1fr) 86px; row-gap: 4px; }
+    .prow img { grid-row: 1 / span 2; width: 32px; height: 24px; }
+    .prow .pick { grid-column: 2; grid-row: 2; justify-self: start; }
+    .prow .pv { grid-column: 3; grid-row: 1 / span 2; }
+    .phead { grid-template-columns: 32px minmax(0, 1fr) 86px; }
+    .phead span:nth-child(3) { display: none; }
   }
 </style>
 </head>
 <body>
 <header>
   <nav class="sport-tabs"><a href="https://cmarr33.github.io/nhl-points/">NHL Points</a><a href="https://cmarr33.github.io/nhl-points/nba/">NBA PRA</a><a href="./" aria-current="page">NFL Yards</a></nav>
-  <h1>NFL Yards Projection Agent <small>RB · WR · TE receiving &amp; rushing</small></h1>
+  <h1>NFL Yards Projection Agent <small>RB · WR · TE · QB yards &amp; anytime TD</small></h1>
   <select id="week" aria-label="Week"></select>
   <div class="agent"><span class="dot" id="adot"></span><span id="astatus">Starting…</span></div>
 </header>
@@ -241,7 +263,7 @@
   <section class="panel">
     <button id="filtersToggle" aria-expanded="false" aria-controls="filters"><span>Filters</span><span class="sub2" id="filterSummary"></span></button>
     <div class="filters" id="filters">
-      <div class="fg"><span>Stat</span><div class="seg" id="stat"><button data-v="rec" aria-pressed="true">Receiving yards</button><button data-v="rush" aria-pressed="false">Rushing yards</button></div></div>
+      <div class="fg"><span>Stat</span><div class="seg" id="stat"><button data-v="rec" aria-pressed="true">Receiving yards</button><button data-v="rush" aria-pressed="false">Rushing yards</button><button data-v="td" aria-pressed="false" title="Chance to score 1+ rushing or receiving touchdown">Anytime TD</button></div></div>
       <div class="fg"><span>Position</span><div class="seg" id="posf"><button data-v="RB" aria-pressed="true">RB</button><button data-v="WR" aria-pressed="true">WR</button><button data-v="TE" aria-pressed="true">TE</button><button data-v="QB" aria-pressed="true" title="Quarterbacks are projected for rushing yards">QB</button></div></div>
       <div class="fg"><span>Chance of going over the line (multi-select)</span><div class="buckets" id="buckets"></div></div>
       <div class="fg"><span>Line to compare against</span>
@@ -253,8 +275,9 @@
             <option value="kalshi">Kalshi</option>
             <option value="model">Model median</option>
             <option value="fixed">Fixed yards line</option>
+            <option value="target">Target probability (%)</option>
           </select>
-          <input type="number" id="lineVal" value="49.5" step="5" style="width:80px" disabled aria-label="Fixed line">
+          <input type="number" id="lineVal" value="49.5" step="5" style="width:80px" disabled aria-label="Fixed line" title="Fixed line, yards">
           <button id="resetLines" title="Put every player back on their starting line">Reset lines</button>
         </div>
       </div>
@@ -278,6 +301,11 @@
       <button class="nav next" id="next" aria-label="Next">›</button>
     </div>
     <div class="dots" id="dots"></div>
+  </section>
+
+  <section class="panel">
+    <h2 id="safeHead"></h2>
+    <div class="picks" id="pickSafe"></div>
   </section>
 
   <section class="panel">
@@ -305,6 +333,8 @@
         <li><b>Opponent defense, adjusted for strength (DVOA-style)</b> — every defensive game is compared with what that offense normally does. Pass and rush EPA/play allowed minus the offense's own rolling EPA/play, pressure rate (sacks + QB hits per dropback) above the offense's norm, and receiving yards allowed to the player's position (RB/WR/TE), and rushing yards allowed to RBs, as a ratio to the offense's usual output. Each is then rolled over the defense's games (half-life 6). Two-high safety shell rate is the share of dropbacks in Cover 2 / 2-Man / Cover 4 / Cover 6, from participation charting. It carries the defense's latest charted rate when this season's charting isn't out yet. On the page each defense is ranked out of 32: 1st–8th is <i>tough</i>, 25th–32nd is <i>soft</i>.</li>
         <li><b>Game script</b> — implied team total (half the game total plus half the spread), point spread, game total, expected plays (team plays per game and plays the opponent allows), neutral-situation seconds per snap, pass rate over expected, home, dome and wind.</li>
         <li><b>Feature-group weights</b> — each projection is split into per-feature contributions (SHAP values) and grouped into usage, opponent defense, game script and team offense. By default each group carries the share the model learned. For receiving yards the weights are set by hand: game script 4%, usage 87.4%, and the other two groups split what's left in their learned proportions. That group's contributions are scaled to hit the share, and the projected distribution moves with the projection. The player panel's "Why" section shows these weighted contributions.</li>
+        <li><b>Anytime touchdown</b> — the chance of 1+ rushing or receiving touchdown (QBs: rushing only; passing TDs don't count). It uses the same model: the XGBoost + LightGBM pair with the same settings, fitted as yes/no classifiers. The two are averaged on the log-odds scale, then Platt-calibrated on the same held-out season, so a 71% TD chance means the same as a 71% yards chance. It uses every input above plus red-zone targets and carries, red-zone target and carry share, goal-line carries (inside the 5), rolling TDs per game, the team's TDs and red-zone plays, and touchdowns allowed to the player's position vs those offenses' norms. There is no yardage distribution, so the line is always 0.5 TDs (YES = scores). FanDuel/DraftKings usually only post a "Yes" price, so their market chance still includes the book's margin. Kalshi's is its 1+ touchdown market.</li>
+        <li><b>71%+ on Kalshi lines</b> — every Kalshi strike (receiving, rushing and 1+ TD) where the model and Kalshi both give the same side at least 71% (OVER/YES at the price, or UNDER/NO at 1 − price). For each player and stat it keeps the qualifying line Kalshi prices lowest, the one nearest 71% with the best payout, and ranks them by edge. Choose <i>Target probability (%)</i> under "Line to compare against" to change 71% to any target. That mode also sets each player's line to the highest yardage the model still gives that chance of going over.</li>
         <li><b>Pick &amp; edge</b> — the pick is OVER when the model gives better than 50% to go over the line, otherwise UNDER. <i>Edge</i> is the model's chance for that side minus the market's no-vig chance (FanDuel/DraftKings over/under prices, or the Kalshi price). It only shows when the line is a market line.</li>
         <li><b>Training &amp; validation</b> — the weekly model is trained on every game before the week shown, so finished games this week (e.g. Thursday night) are true out-of-sample checks in the Result column. Accuracy, interval coverage and calibration below come from a held-out season (the current season's earlier weeks once there are enough of them).</li>
         <li><b>Lines</b> — <i>Best available</i> uses the FanDuel line, then DraftKings, then the Kalshi strike priced closest to 50/50, then the model's own median when no market lists the player. FanDuel/DraftKings lines are pulled once per game, on the first daily refresh (9:30 AM) within 30 hours of kickoff. Kalshi is refreshed every run. The ± buttons move a player's line in 5-yard steps, and the change is saved in this browser.</li>
@@ -338,6 +368,18 @@ const COLS = [
   { k: "edge", t: "Pick · edge", num: 1, tip: "The side the model favors, and how much more likely the model thinks it is than the market does" },
   { k: "actual", t: "Result", num: 1, tip: "Actual yards, for games already played" },
 ];
+const TD_COLS = [
+  { k: "name", t: "Player" },
+  { k: "opp", t: "Matchup" },
+  { k: "prob", t: "TD chance", num: 1, tip: "Model's calibrated chance of scoring 1+ rushing or receiving touchdown" },
+  { k: "use", t: "Red-zone usage", num: 1, tip: "Rolling red-zone targets + carries per game (inside the 20), and goal-line carries (inside the 5)" },
+  { k: "defRank", t: "Opp defense", num: 1, tip: "How stingy the opponent is with touchdowns to this position, ranked out of 32 (1st = toughest), adjusted for the offenses it has faced" },
+  { k: "implied", t: "Game script", num: 1, tip: "Points the betting market expects this team to score, and whether it is favored" },
+  { k: "bookline", t: "Sportsbooks", num: 1, tip: "FanDuel (FD), DraftKings (DK) and Kalshi (KS) anytime-TD prices" },
+  { k: "edge", t: "Pick · edge", num: 1, tip: "YES if the model gives 50%+ to score, otherwise NO, and how much more likely the model thinks that side is than the market does" },
+  { k: "actual", t: "Result", num: 1, tip: "Touchdowns scored, for games already played" },
+];
+const cols = () => S.stat === "td" ? TD_COLS : COLS;
 const BOOK_ABBR = { fanduel: "FD", draftkings: "DK", kalshi: "KS" };
 const POS_PLURAL = { RB: "RBs", WR: "WRs", TE: "TEs", QB: "QBs" };
 const RUSH_POS = new Set(["RB", "QB"]);
@@ -353,7 +395,9 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const odds = v => v == null ? "" : v > 0 ? `+${v}` : `${v}`;
 const ord = n => n == null ? "—" : n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 const when = iso => new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
-const STAT_LBL = { rec: "rec yds", rush: "rush yds" };
+const STAT_LBL = { rec: "rec yds", rush: "rush yds", td: "anytime TD" };
+const KIND_POS = { rec: new Set(["RB", "WR", "TE"]), rush: RUSH_POS, td: new Set(["RB", "WR", "TE", "QB"]) };
+const isTD = () => S.stat === "td";
 const LINE_STEP = 5, LINE_RANGE = 30;
 
 // P(Y > line) from the quantile grid: linear between quantiles, exponential tails past 5% / 95% (same as nfl_yards.py)
@@ -366,8 +410,8 @@ function pOver(q, line) {
   return 1 - (a[i] + (a[i + 1] - a[i]) * (line - q[i]) / (q[i + 1] - q[i]));
 }
 // Platt scaling fitted on the held-out season: P' = 1 / (1 + e^-(a*logit(P) + b))
-function calibrate(p) {
-  const c = (S.data.model[S.stat] || {}).calibration || { a: 1, b: 0 }, q = Math.min(1 - 1e-4, Math.max(1e-4, p));
+function calibrate(p, kind = S.stat) {
+  const c = (S.data.model[kind] || {}).calibration || { a: 1, b: 0 }, q = Math.min(1 - 1e-4, Math.max(1e-4, p));
   return 1 / (1 + Math.exp(-(c.a * Math.log(q / (1 - q)) + c.b)));
 }
 
@@ -378,11 +422,12 @@ function tier(rank) {
   return rank <= Math.round(n / 4) ? "tough" : rank > n - Math.round(n / 4) ? "soft" : "";
 }
 const tierWord = r => ({ tough: "tough", soft: "soft", "": "average" })[tier(r)];
-function matchupRank(p) { return S.stat === "rec" ? p.opp_def.rank.pos : p.opp_def.rank.rush; }
+function matchupRank(p) { return S.stat === "rec" ? p.opp_def.rank.pos : S.stat === "td" ? p.opp_def.rank.td : p.opp_def.rank.rush; }
 function matchupTag(p, short) {
   const r = matchupRank(p);
-  const what = S.stat === "rec" ? `vs ${POS_PLURAL[p.pos]}` : runWhat(p);
-  return `<span class="tag ${tier(r)}" title="${esc(p.opp)} defense ranks ${ord(r)} of ${S.data.n_defenses} at limiting ${S.stat === "rec" ? `${POS_PLURAL[p.pos]} receiving` : `${p.pos} rushing`} yards (1st = toughest), adjusted for the offenses it has faced">${short ? "" : what + " "}${ord(r)} · ${tierWord(r)}</span>`;
+  const what = S.stat === "rec" ? `vs ${POS_PLURAL[p.pos]}` : S.stat === "td" ? `TDs to ${POS_PLURAL[p.pos]}` : runWhat(p);
+  const lim = S.stat === "rec" ? `${POS_PLURAL[p.pos]} receiving yards` : S.stat === "td" ? `touchdowns by ${POS_PLURAL[p.pos]}` : `${p.pos} rushing yards`;
+  return `<span class="tag ${tier(r)}" title="${esc(p.opp)} defense ranks ${ord(r)} of ${S.data.n_defenses} at limiting ${lim} (1st = toughest), adjusted for the offenses it has faced">${short ? "" : what + " "}${ord(r)} · ${tierWord(r)}</span>`;
 }
 function scriptTag(p) {
   const s = p.script, n = s.n_teams || 32, r = s.implied_rank;
@@ -401,10 +446,37 @@ function bookLine(m, src) {
   const b = m.books && m.books[src];
   return b ? { line: b.line, fair: b.fair, src } : null;
 }
+const targetPct = () => Math.min(99, Math.max(1, parseFloat($("lineVal").value) || 71)) / 100;
+// highest x.5 line the model still gives at least t to go over (the "target probability" line)
+function targetLine(m, t, kind) {
+  for (let L = Math.floor(Math.max(m.q[6], 0) * 1.5) + 0.5; L >= 0.5; L -= 1) if (calibrate(pOver(m.q, L), kind) >= t) return L;
+  return 0.5;
+}
+// anytime TD: one row per player, the "line" is always 0.5 touchdowns
+function enrichTD(mode) {
+  for (const p of S.data.players) {
+    const m = p.td;
+    if (!m || m.p == null) continue;
+    let base = null;
+    if (mode === "best") base = bookLine(m, "fanduel") || bookLine(m, "draftkings") || bookLine(m, "kalshi");
+    else if (["fanduel", "draftkings", "kalshi"].includes(mode)) base = bookLine(m, mode);
+    if (base && base.fair == null) base = null;
+    if (!base) base = { line: 0.5, fair: null, src: "model" };
+    const raw = m.p, prob = calibrate(raw, "td"), pct = Math.round(prob * 100), mkt = base.fair;
+    const over = prob >= 0.5, pickP = over ? prob : 1 - prob;
+    const edge = mkt == null ? null : over ? prob - mkt : mkt - prob;
+    const u = p.usage;
+    S.rows.push({ p, m, id: p.id, name: p.name, opp: p.opp, team: p.team, pos: p.pos, proj: prob, med: null, dist: null,
+      use: (u.rz_tgt || 0) + (u.rz_car || 0), defRank: matchupRank(p), implied: p.script.implied,
+      bookline: base.src === "model" ? -1 : 1 - (mkt ?? 1), line: 0.5, base, off: 0, mkt, raw, prob, pct, bucket: bucketOf(pct),
+      over, pickP, edge, actual: m.actual, kalshi: !!(m.kalshi && m.kalshi.featured) });
+  }
+}
 // one row per player for the selected stat
 function enrich() {
   const mode = $("lineMode").value, fixed = parseFloat($("lineVal").value) || 0, st = S.stat;
   S.rows = [];
+  if (st === "td") return enrichTD(mode);
   for (const p of S.data.players) {
     const m = p[st];
     if (!m || m.proj == null) continue;
@@ -413,6 +485,10 @@ function enrich() {
     if (mode === "best") base = bookLine(m, "fanduel") || bookLine(m, "draftkings") || bookLine(m, "kalshi");
     else if (["fanduel", "draftkings", "kalshi"].includes(mode)) base = bookLine(m, mode);
     else if (mode === "fixed") base = { line: fixed, fair: null, src: "fixed" };
+    else if (mode === "target") {
+      const L = targetLine(m, targetPct(), st), s = m.kalshi && (m.kalshi.strikes || []).find(([l]) => l === L);
+      base = { line: L, fair: s ? s[1] : null, src: "target" };
+    }
     if (!base) base = { line: Math.max(0.5, Math.floor(m.q[3]) + 0.5), fair: null, src: "model" };
     const off = S.offsets[`${st}:${p.id}`] || 0, line = base.line + off;
     let mkt = off === 0 ? base.fair : null;
@@ -422,7 +498,7 @@ function enrich() {
     const edge = mkt == null ? null : over ? prob - mkt : mkt - prob;
     S.rows.push({ p, m, id: p.id, name: p.name, opp: p.opp, team: p.team, pos: p.pos, proj: m.proj, med: m.q[3], dist: m.q[5] - m.q[1],
       use: st === "rec" ? p.usage.tgt : p.usage.carry, defRank: matchupRank(p), implied: p.script.implied,
-      bookline: base.src === "model" || base.src === "fixed" ? -1 : base.line,
+      bookline: base.src === "model" || base.src === "fixed" || base.src === "target" ? -1 : base.line,
       line, base, off, mkt, raw, prob, pct, bucket: bucketOf(pct), over, pickP, edge,
       actual: m.actual, kalshi: !!(m.kalshi && m.kalshi.featured) });
   }
@@ -458,16 +534,85 @@ function render() {
     ? upcoming.filter(r => r.edge != null).sort((a, b) => b.edge - a.edge || b.pickP - a.pickP).slice(0, 10)
     : [...upcoming].sort((a, b) => b.prob - a.prob || b.proj - a.proj).slice(0, 10);
   renderSlider(top);
+  renderPicks();
   const nk = rows.filter(r => r.kalshi).length;
   $("count").textContent = `${rows.length} players · ${nk} on Kalshi`;
   const mode = $("lineMode").value;
-  const ln = { best: "each player's sportsbook line", fanduel: "the FanDuel line", draftkings: "the DraftKings line", kalshi: "the Kalshi line", model: "the model median", fixed: `${$("lineVal").value} yards` }[mode];
+  const ln = { best: "each player's sportsbook line", fanduel: "the FanDuel line", draftkings: "the DraftKings line", kalshi: "the Kalshi line", model: "the model median", fixed: `${$("lineVal").value} yards`, target: `the highest line still at ${Math.round(targetPct() * 100)}%+` }[mode];
   $("topsub").textContent = S.top === "edge"
     ? `${STAT_LBL[S.stat]} · where the model disagrees most with the market · upcoming games`
-    : `${STAT_LBL[S.stat]} · most likely to go over ${ln} · upcoming games`;
-  const active = [STAT_LBL[S.stat], S.pos.size < 3 ? [...S.pos].join("/") : null, S.buckets.size < 4 ? `${S.buckets.size} prob. ranges` : null,
+    : isTD() ? "most likely to score a touchdown · upcoming games" : `${STAT_LBL[S.stat]} · most likely to go over ${ln} · upcoming games`;
+  const active = [STAT_LBL[S.stat], S.pos.size < 4 ? [...S.pos].join("/") : null, S.buckets.size < 4 ? `${S.buckets.size} prob. ranges` : null,
     $("kalshiOnly").checked ? "Kalshi only" : null, $("q").value ? `“${$("q").value}”` : null].filter(Boolean);
   $("filterSummary").textContent = active.join(" · ");
+}
+
+// ---- 71%+ on Kalshi lines: every Kalshi strike where the model and the market both give the same side >= t;
+// per player and stat keep the qualifying line with the lowest market price (best payout), rank by edge ----
+const KIND_LBL = { rec: "rec yds", rush: "rush yds", td: "TD" };
+function safePicks(t) {
+  const q = $("q").value.trim().toLowerCase(), hideOut = $("hideOut").checked, out = [];
+  for (const p of S.data.players) {
+    if (p.played || !S.pos.has(p.pos) || (S.game && p.game_id !== S.game)) continue;
+    if (hideOut && /doubtful|out/i.test(p.injury || "")) continue;
+    if (q && !(p.name.toLowerCase().includes(q) || p.team.toLowerCase().includes(q) || p.opp.toLowerCase().includes(q))) continue;
+    for (const kind of ["rec", "rush", "td"]) {
+      const m = p[kind];
+      if (!m || !KIND_POS[kind].has(p.pos) || !m.kalshi || !(m.kalshi.strikes || []).length) continue;
+      let best = null;
+      for (const [line, mq] of m.kalshi.strikes) {
+        if (kind === "td" && line !== 0.5) continue;   // the TD model is for 1+ only
+        const mm = kind === "td" ? calibrate(m.p, "td") : calibrate(pOver(m.q, line), kind);
+        for (const [side, a, b] of [["over", mm, mq], ["under", 1 - mm, 1 - mq]]) {
+          if (a < t || b < t) continue;
+          if (!best || b < best.mkt) best = { p, kind, side, line, model: a, mkt: b, edge: a - b };
+        }
+      }
+      if (best) out.push(best);
+    }
+  }
+  return out.sort((a, b) => b.edge - a.edge || b.model - a.model);
+}
+function pickLabel(x) {
+  if (x.kind === "td") return x.side === "over" ? "YES TD" : "NO TD";
+  return `${x.side === "over" ? "OVER" : "UNDER"} ${fmt(x.line)}`;
+}
+function renderPicks() {
+  const t = $("lineMode").value === "target" ? targetPct() : 0.71, pc = Math.round(t * 100);
+  $("safeHead").innerHTML = `${pc}%+ on Kalshi lines <span class="sub2">Kalshi and the model both give at least ${pc}%; per player and stat, the line nearest ${pc}% (best payout). Change the target with "Target probability (%)" below.</span>`;
+  const all = safePicks(t), list = all.slice(0, 16);
+  if (!list.length) {
+    $("pickSafe").innerHTML = `<div class="empty" style="grid-column:1/-1">No Kalshi lines clear ${pc}% for both the model and the market${S.game || $("q").value || S.pos.size < 4 ? " with these filters" : ""}. ${S.data.kalshi && S.data.kalshi.ladders ? "" : "Kalshi hasn't listed this week's player markets yet."}</div>`;
+    return;
+  }
+  const head = `<div class="phead"><span></span><span>Player · projection</span><span>Pick</span><span>Model / Kalshi</span></div>`;
+  const row = x => {
+    const p = x.p, m = p[x.kind];
+    const proj = x.kind === "td" ? `${Math.round(calibrate(m.p, "td") * 100)}% to score` : `proj ${fmt(m.proj)} ${KIND_LBL[x.kind]}`;
+    const pay = x.mkt > 0 ? (1 / x.mkt).toFixed(2) : "—";
+    return `<div class="prow" data-id="${esc(p.id)}" data-kind="${x.kind}" title="Kalshi price ${Math.round(x.mkt * 100)}¢ pays $1 → ${pay}× your stake">
+      <img loading="lazy" src="${esc(p.headshot)}" onerror="this.style.visibility='hidden'" alt="">
+      <div style="min-width:0"><div class="nm">${esc(p.name)}<span class="posb">${esc(p.pos)}</span></div><div class="sub2">${esc(p.team)} ${p.home ? "vs" : "@"} ${esc(p.opp)} · ${proj}</div></div>
+      <span class="pick ${x.side}">${pickLabel(x)}${x.kind === "td" ? "" : ` <span style="font-weight:600">${KIND_LBL[x.kind]}</span>`}</span>
+      <div class="pv"><b>${Math.round(x.model * 100)}%</b> / ${Math.round(x.mkt * 100)}%<div class="${x.edge >= 0 ? "pos" : "neg"}">${sgn(x.edge * 100, 0)} pts · ${pay}×</div></div>
+    </div>`;
+  };
+  const half = Math.ceil(list.length / 2);
+  $("pickSafe").innerHTML = [list.slice(0, half), list.slice(half)].filter(c => c.length)
+    .map(c => `<div class="col">${head}${c.map(row).join("")}</div>`).join("") +
+    (all.length > list.length ? `<div class="sub2" style="grid-column:1/-1;margin-top:8px">Top ${list.length} of ${all.length} by edge.</div>` : "");
+}
+$("pickSafe").addEventListener("click", e => {
+  const el = e.target.closest(".prow"); if (!el) return;
+  setStat(el.dataset.kind);
+  openPlayer(el.dataset.id);
+});
+function setStat(v) {
+  if (S.stat === v) return;
+  S.stat = v; S.slide = 0;
+  $("stat").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x.dataset.v === v));
+  if (!cols().some(c => c.k === S.sort)) S.sort = "prob";
+  renderHead(); render();
 }
 
 function renderBuckets(counts) {
@@ -485,7 +630,7 @@ $("buckets").addEventListener("click", e => {
 });
 
 function renderHead() {
-  $("thead").innerHTML = COLS.map(c =>
+  $("thead").innerHTML = cols().map(c =>
     `<th data-k="${c.k}" class="${c.num ? "num" : ""} ${S.sort === c.k ? "sorted" : ""}" ${c.tip ? `title="${esc(c.tip)}"` : ""}>${c.t}${S.sort === c.k ? (S.dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("");
 }
 $("thead").addEventListener("click", e => {
@@ -524,12 +669,15 @@ function booksMissing(p) {
 }
 function booksCell(r) {
   const m = r.m, rows = [];
+  const td = isTD();
   for (const b of ["fanduel", "draftkings"]) {
     const x = m.books && m.books[b];
-    if (x) rows.push(`<span class="lg">${BOOK_ABBR[b]}</span><b>${fmt(x.line)}</b><span>o${odds(x.over)} / u${odds(x.under)}</span>`);
+    if (x) rows.push(td
+      ? `<span class="lg">${BOOK_ABBR[b]}</span><b>${odds(x.over)}</b><span>${pctf(x.fair)}${x.vig ? " incl. vig" : " no-vig"}</span>`
+      : `<span class="lg">${BOOK_ABBR[b]}</span><b>${fmt(x.line)}</b><span>o${odds(x.over)} / u${odds(x.under)}</span>`);
   }
   if (m.kalshi && m.kalshi.featured) rows.push(m.kalshi.line != null
-    ? `<span class="lg">KS</span><b>${fmt(m.kalshi.line)}</b><span>${pctf(m.kalshi.fair)} yes</span>`
+    ? `<span class="lg">KS</span><b>${td ? Math.round(m.kalshi.fair * 100) + "¢" : fmt(m.kalshi.line)}</b><span>${pctf(m.kalshi.fair)} yes</span>`
     : `<span class="lg">KS</span><b>listed</b><span>no tight quote</span>`);
   const hasBooks = m.books && (m.books.fanduel || m.books.draftkings);
   return (rows.length ? `<div class="bk">${rows.join("")}</div>` : "") +
@@ -537,22 +685,48 @@ function booksCell(r) {
 }
 
 function srcLabel(r) {
-  return { fanduel: "FanDuel", draftkings: "DraftKings", kalshi: "Kalshi", model: "model median", fixed: "fixed" }[r.base.src];
+  if (isTD()) return { fanduel: "FanDuel", draftkings: "DraftKings", kalshi: "Kalshi", model: "no market" }[r.base.src];
+  return { fanduel: "FanDuel", draftkings: "DraftKings", kalshi: "Kalshi", model: "model median", fixed: "fixed", target: `${Math.round(targetPct() * 100)}% target` }[r.base.src];
 }
 function pickBadge(r) {
-  return `<span class="pick ${r.over ? "over" : "under"} ${r.pickP < 0.55 ? "lean" : ""}" title="${r.pickP < 0.55 ? "Lean: close to a coin flip" : "Model's favored side"}">${r.over ? "OVER" : "UNDER"} ${fmt(r.line)}</span>`;
+  const lbl = isTD() ? (r.over ? "YES TD" : "NO TD") : `${r.over ? "OVER" : "UNDER"} ${fmt(r.line)}`;
+  return `<span class="pick ${r.over ? "over" : "under"} ${r.pickP < 0.55 ? "lean" : ""}" title="${r.pickP < 0.55 ? "Lean: close to a coin flip" : "Model's favored side"}">${lbl}</span>`;
 }
 function edgeText(r) {
-  return r.edge == null ? `<span class="sub2">${r.base.src === "model" || r.base.src === "fixed" ? "no market line" : "moved off market"}</span>`
+  return r.edge == null ? `<span class="sub2">${["model", "fixed", "target"].includes(r.base.src) ? "no market line" : "moved off market"}</span>`
     : `<span class="${r.edge > 0 ? "pos" : "neg"}">${sgn(r.edge * 100, 0)} pts</span> <span class="sub2">vs market</span>`;
 }
 function resultCell(r) {
+  if (isTD()) return r.actual == null ? `<span class="sub2">${r.p.played ? "—" : "upcoming"}</span>`
+    : `<span class="res ${r.actual >= 1 ? "hit" : "miss"}">${r.actual} TD</span><div class="sub2">${r.actual >= 1 ? "scored" : "no TD"}</div>`;
   return r.actual == null ? `<span class="sub2">${r.p.played ? "—" : "upcoming"}</span>`
     : `<span class="res ${r.actual > r.line ? "hit" : "miss"}">${fmt(r.actual, 0)}</span><div class="sub2">${r.actual > r.line ? "over" : "under"} ${fmt(r.line)}</div>`;
 }
 
+function playerCell(p) {
+  return `<td><div class="pl"><img loading="lazy" src="${esc(p.headshot)}" onerror="this.style.visibility='hidden'" alt=""><div><div>${esc(p.name)}<span class="posb">${esc(p.pos)}</span>${p.injury ? `<span class="inj">● ${esc(p.injury)}</span>` : ""}</div><div class="sub">${esc(p.team)} · ${p.usage.games} gp this season</div></div></div></td>
+      <td><div class="mu-cell"><span class="ha">${p.home ? "HOME" : "AWAY"}</span>${p.home ? "vs" : "@"} <img src="${esc(p.opp_logo)}" alt="">${esc(p.opp)}</div></td>`;
+}
+function rzLine(u, pos) {
+  return pos === "WR" || pos === "TE" ? `${fmt(u.rz_tgt, 2)} RZ targets/g` : `${fmt(u.rz_car, 2)} RZ carries · ${fmt(u.rz_tgt, 2)} RZ targets/g`;
+}
+function renderTableTD(rows) {
+  $("tbody").innerHTML = rows.map(r => {
+    const p = r.p, u = p.usage, sc = p.script, b = BUCKETS[r.bucket];
+    return `<tr data-id="${esc(p.id)}">${playerCell(p)}
+      <td class="num"><div class="prob"><div class="bar"><i style="width:${r.pct}%;background:${b.color}"></i></div><b style="width:38px">${r.pct}%</b></div>${r.mkt != null ? `<div class="sub2">market ${pctf(r.mkt)}</div>` : ""}</td>
+      <td class="num">${fmt(r.use, 2)} RZ touches/g<div class="sub2">${rzLine(u, p.pos)}${p.pos === "RB" || p.pos === "QB" ? ` · ${fmt(u.gl_car, 2)} inside 5` : ""} · ${fmt(u.tds, 2)} TD/g</div></td>
+      <td class="num">${matchupTag(p)}<div class="sub2">red-zone trips allowed ${ord(p.opp_def.rank.rz)}</div></td>
+      <td class="num">${scriptTag(p)}<div class="sub2">${favored(sc.spread)} · o/u ${fmt(sc.total)}</div></td>
+      <td class="num">${booksCell(r)}</td>
+      <td class="num">${pickBadge(r)}<div class="sub2">${edgeText(r)}</div></td>
+      <td class="num">${resultCell(r)}</td>
+    </tr>`;
+  }).join("");
+}
 function renderTable(rows) {
-  if (!rows.length) { $("tbody").innerHTML = `<tr><td class="empty" colspan="${COLS.length}">No players match these filters.</td></tr>`; return; }
+  if (!rows.length) { $("tbody").innerHTML = `<tr><td class="empty" colspan="${cols().length}">No players match these filters.</td></tr>`; return; }
+  if (isTD()) return renderTableTD(rows);
   const max = Math.max(60, ...rows.map(r => r.m.q[6])) * 1.02;
   const st = S.stat;
   $("tbody").innerHTML = rows.map(r => {
@@ -592,10 +766,13 @@ function renderCards(rows) {
         <div class="sub2">${esc(p.team)} ${p.home ? "vs" : "@"} ${esc(p.opp)} · ${esc((gameOf(p) || {}).status || "")}</div></div>
         ${pickBadge(r)}</div>
       <div class="stats">
-        <div><b>${fmt(r.proj)}</b><span>proj ${STAT_LBL[S.stat]}</span></div>
+        ${isTD() ? `<div><b>${r.pct}%</b><span>TD chance</span></div>
+        <div><b>${r.mkt != null ? pctf(r.mkt) : "—"}</b><span>${srcLabel(r)}</span></div>
+        <div><b>${fmt(r.use, 1)}</b><span>RZ touches/g</span></div>` :
+        `<div><b>${fmt(r.proj)}</b><span>proj ${STAT_LBL[S.stat]}</span></div>
         <div><b>${fmt(r.line)}</b><span>${srcLabel(r)}</span></div>
-        <div><b>${r.pct}%</b><span>chance over</span></div>
-        <div>${r.actual != null ? `<b class="res ${r.actual > r.line ? "hit" : "miss"}">${fmt(r.actual, 0)}</b><span>result</span>` : `<b class="${r.edge == null ? "zero" : r.edge > 0 ? "pos" : "neg"}">${r.edge == null ? "—" : sgn(r.edge * 100, 0)}</b><span>edge pts</span>`}</div>
+        <div><b>${r.pct}%</b><span>chance over</span></div>`}
+        <div>${r.actual != null ? (isTD() ? `<b class="res ${r.actual >= 1 ? "hit" : "miss"}">${r.actual}</b><span>TDs</span>` : `<b class="res ${r.actual > r.line ? "hit" : "miss"}">${fmt(r.actual, 0)}</b><span>result</span>`) : `<b class="${r.edge == null ? "zero" : r.edge > 0 ? "pos" : "neg"}">${r.edge == null ? "—" : sgn(r.edge * 100, 0)}</b><span>edge pts</span>`}</div>
       </div>
       <div class="tags">${matchupTag(p)}${scriptTag(p)}</div>
     </div>`;
@@ -633,19 +810,23 @@ function renderSlider(top) {
         <div class="mu"><img src="${esc(p.team_logo)}" alt="">${esc(p.team)} ${p.home ? "vs" : "@"} <img src="${esc(p.opp_logo)}" alt="">${esc(p.opp)} <span class="ha">${esc((gameOf(p) || {}).status || "")}</span></div>
         <div class="chips">
           ${matchupTag(p)}${scriptTag(p)}
-          ${st === "rec"
+          ${st === "td"
+            ? `<span class="chip">Red-zone touches <b>${fmt(r.use, 2)}</b>/g</span><span class="chip">TDs <b>${fmt(u.tds, 2)}</b>/g</span>`
+            : st === "rec"
             ? `<span class="chip">Target share <b>${pctf(u.tgt)}</b></span><span class="chip">Routes <b>${pctf(u.route)}</b></span>`
             : p.pos === "QB"
               ? `<span class="chip">Scrambles <b>${fmt(u.scrambles)}</b>/g</span><span class="chip">Designed runs <b>${fmt(u.designed)}</b>/g</span>`
               : `<span class="chip">Carry share <b>${pctf(u.carry)}</b></span><span class="chip">Carries <b>${fmt(u.carries)}</b>/g</span>`}
-          <span class="chip">Likely <b>${fmt(Math.max(0, r.m.q[1]), 0)}–${fmt(r.m.q[5], 0)}</b> yds</span>
+          ${st === "td" ? "" : `<span class="chip">Likely <b>${fmt(Math.max(0, r.m.q[1]), 0)}–${fmt(r.m.q[5], 0)}</b> yds</span>`}
         </div>
       </div>
       <div class="big">
         ${ring(big, edgeMode ? (r.over ? "var(--soft)" : "var(--tough)") : b.color)}
         <div>${edgeMode ? `<div>${pickBadge(r)}</div><div class="pct" style="margin-top:6px">${big}%</div><div class="lbl">model vs market ${pctf(r.over ? r.mkt : 1 - r.mkt)} · <span class="pos">${sgn(r.edge * 100, 0)} pts</span></div>`
+          : st === "td" ? `<div class="pct">${big}%</div><div class="lbl">chance to score a touchdown</div>`
           : `<div class="pct">${big}%</div><div class="lbl">chance over ${fmt(r.line)} ${STAT_LBL[st]} (${srcLabel(r)})</div>`}
-        <div class="proj">${fmt(r.proj)} ${STAT_LBL[st]}</div><div class="pra">median ${fmt(r.med)}${!edgeMode && r.mkt != null ? ` · market ${pctf(r.mkt)}` : ""}</div></div>
+        ${st === "td" ? `<div class="pra" style="margin-top:8px">${r.mkt != null ? `market ${pctf(r.mkt)} (${srcLabel(r)})` : "no market price yet"}</div>`
+          : `<div class="proj">${fmt(r.proj)} ${STAT_LBL[st]}</div><div class="pra">median ${fmt(r.med)}${!edgeMode && r.mkt != null ? ` · market ${pctf(r.mkt)}` : ""}</div>`}</div>
       </div>
     </div>`;
   }).join("");
@@ -692,7 +873,7 @@ function distChart(q, line, med) {
 function logChart(log, line, key) {
   if (!log.length) return `<div class="sub2">No earlier games.</div>`;
   const W = 500, H = 150, pad = 8, bw = (W - 2 * pad) / log.length;
-  const max = Math.max(line * 1.25, ...log.map(g => g[key] || 0), 20);
+  const max = Math.max(line * 1.25, ...log.map(g => g[key] || 0), key === "td" ? 2 : 20);
   const y = v => H - 34 - Math.max(0, v) / max * (H - 50);
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Last ${log.length} games">
     ${log.map((g, i) => { const v = g[key] || 0, over = v > line; return `
@@ -703,8 +884,9 @@ function logChart(log, line, key) {
     <line x1="${pad}" x2="${W - pad}" y1="${y(line)}" y2="${y(line)}" stroke="#fab219" stroke-width="1.5" stroke-dasharray="4 3"/>
   </svg>`;
 }
-function whyBlock(m, proj) {
+function whyBlock(m, proj, unit = "") {
   const w = m.why; if (!w) return "";
+  const f1 = v => fmt(v) + unit, s1 = v => sgn(v) + unit;
   const shown = w.top.reduce((s, t) => s + t[2], 0);
   const rest = proj - w.base - shown;
   const items = [...w.top.map(t => ({ lab: t[0], val: t[1], v: t[2] })), { lab: "Everything else", val: "", v: rest }];
@@ -712,17 +894,60 @@ function whyBlock(m, proj) {
   const bar = v => { const wd = Math.abs(v) / maxAbs * 50; return `<i style="${v >= 0 ? `left:50%;width:${wd}%;background:var(--soft)` : `left:${50 - wd}%;width:${wd}%;background:var(--tough)`}"></i>`; };
   const g = w.groups;
   return `<div class="why">
-      <div class="lab"><b>Typical player starts at</b></div><div></div><div class="v">${fmt(w.base)}</div>
-      ${items.map(i => `<div class="lab"><b>${esc(i.lab)}</b>${i.val ? `<span>${esc(i.val)}</span>` : ""}</div><div class="wb">${bar(i.v)}</div><div class="v ${i.v >= 0 ? "pos" : "neg"}">${sgn(i.v)}</div>`).join("")}
-      <div class="lab sum">Projection</div><div class="sum"></div><div class="v sum">${fmt(proj)}</div>
+      <div class="lab"><b>Typical player starts at</b></div><div></div><div class="v">${f1(w.base)}</div>
+      ${items.map(i => `<div class="lab"><b>${esc(i.lab)}</b>${i.val ? `<span>${esc(i.val)}</span>` : ""}</div><div class="wb">${bar(i.v)}</div><div class="v ${i.v >= 0 ? "pos" : "neg"}">${s1(i.v)}</div>`).join("")}
+      <div class="lab sum">${unit ? "TD chance" : "Projection"}</div><div class="sum"></div><div class="v sum">${f1(proj)}</div>
     </div>
-    <div class="grp">${["Usage", "Opponent defense", "Game script", "Team offense"].map(k => `<span class="chip">${k} <b class="${(g[k] || 0) >= 0 ? "pos" : "neg"}">${sgn(g[k] || 0)}</b></span>`).join("")}</div>`;
+    <div class="grp">${["Usage", "Opponent defense", "Game script", "Team offense"].map(k => `<span class="chip">${k} <b class="${(g[k] || 0) >= 0 ? "pos" : "neg"}">${s1(g[k] || 0)}</b></span>`).join("")}</div>`;
 }
 
+function showDrawer(html) {
+  $("dbody").innerHTML = html;
+  $("drawer").classList.add("on"); $("scrim").classList.add("on"); document.body.classList.add("noscroll");
+  $("dclose").focus();
+}
+function openPlayerTD(r) {
+  const p = r.p, m = r.m, u = p.usage, rk = p.opp_def.rank, sc = p.script, g = gameOf(p) || {};
+  const books = ["fanduel", "draftkings"].map(b => m.books && m.books[b] ? `<span>${b === "fanduel" ? "FanDuel" : "DraftKings"}</span><span>Yes <b>${odds(m.books[b].over)}</b>${m.books[b].under != null ? ` · No ${odds(m.books[b].under)}` : ""} · ${pctf(m.books[b].fair)} ${m.books[b].vig ? "implied (incl. vig)" : "no-vig"}</span>` : "").join("");
+  const kal = m.kalshi && m.kalshi.featured ? `<span>Kalshi</span><span>${(m.kalshi.strikes || []).length ? m.kalshi.strikes.map(([l, q]) => `${Math.ceil(l)}+ TD <b>${Math.round(q * 100)}%</b>`).join(" · ") : "listed, no tight quote"}</span>` : `<span>Kalshi</span><span class="sub2">not listed</span>`;
+  const scored = p.log.filter(x => x.td >= 1).length;
+  showDrawer(`
+    <div class="dh"><img class="hs" src="${esc(p.headshot)}" onerror="this.style.visibility='hidden'" alt="">
+      <div><div class="n" id="dname">${esc(p.name)}<span class="posb">${esc(p.pos)}</span>${p.injury ? `<span class="inj">● ${esc(p.injury)}</span>` : ""}</div>
+      <div class="mu"><img src="${esc(p.team_logo)}" alt="">${esc(p.team)} ${p.home ? "vs" : "@"} <img src="${esc(p.opp_logo)}" alt="">${esc(p.opp)} · ${esc(g.status || "")}</div></div></div>
+    <div class="kpis">
+      <div><b>${r.pct}%</b><span>chance to score a TD</span></div>
+      <div><b>${r.mkt != null ? pctf(r.mkt) : "—"}</b><span>market · ${srcLabel(r)}</span></div>
+      <div><b>${fmt(r.use, 2)}</b><span>red-zone touches per game</span></div>
+      <div>${r.actual != null ? `<b class="res ${r.actual >= 1 ? "hit" : "miss"}">${r.actual} TD</b><span>actual</span>` : `<b>${pickBadge(r)}</b><span>${r.edge == null ? "no market price to compare" : `${sgn(r.edge * 100, 0)} pts vs market`}</span>`}</div>
+    </div>
+    <div class="dsec">Last ${p.log.length} games <small>touchdowns · scored in ${scored} of ${p.log.length}</small></div>
+    ${logChart(p.log, 0.5, "td")}
+    <div class="sub2">${p.log.map(x => `${x.rz ?? 0} RZ touches`).join(" | ")}</div>
+    <div class="dsec">Why the model gives ${r.pct}% <small>percentage points each factor adds or takes away</small></div>
+    ${whyBlock(m, r.prob * 100, "%")}
+    <div class="dsec">Matchup</div>
+    <div class="mrows">
+      <span>TDs allowed to ${POS_PLURAL[p.pos]}</span><span>${matchupTag(p, true)}</span>
+      <span>Red-zone trips allowed</span><span><span class="tag ${tier(rk.rz)}">${ord(rk.rz)} · ${tierWord(rk.rz)}</span></span>
+      <span>${p.pos === "WR" || p.pos === "TE" ? "Pass defense (adj. EPA)" : "Run defense (adj. EPA)"}</span><span>${p.pos === "WR" || p.pos === "TE" ? ord(rk.pass_epa) : ord(rk.rush_epa)}</span>
+      <span>Team total</span><span>${scriptTag(p)} ${favored(sc.spread)} · o/u ${fmt(sc.total)}</span>
+    </div>
+    <div class="dsec">Scoring usage <small>rolling, recent games count more</small></div>
+    <div class="mrows">
+      <span>Red zone (inside 20)</span><span>${fmt(u.rz_tgt, 2)} targets · ${fmt(u.rz_car, 2)} carries per game · ${pctf(u.rz_tgt_share)} of team RZ targets · ${pctf(u.rz_car_share)} of RZ carries</span>
+      <span>Goal line (inside 5)</span><span>${fmt(u.gl_car, 2)} carries per game</span>
+      <span>Touchdowns</span><span>${fmt(u.tds, 2)} per game (rolling)</span>
+      <span>Overall</span><span>${pctf(u.snap)} of snaps · ${pctf(u.tgt)} of targets · ${pctf(u.carry)} of carries</span>
+    </div>
+    <div class="dsec">Prices</div>
+    <div class="mrows">${books || `<span>FanDuel / DraftKings</span><span class="sub2">${booksMissing(p)}</span>`}${kal}</div>`);
+}
 function openPlayer(id) {
   enrich();
   const r = S.rows.find(x => x.id === id); if (!r) return;
   S.open = id;
+  if (isTD()) return openPlayerTD(r);
   const p = r.p, m = r.m, u = p.usage, rk = p.opp_def.rank, sc = p.script, st = S.stat, g = gameOf(p) || {};
   const key = st === "rec" ? "rec" : "rush";
   const books = ["fanduel", "draftkings"].map(b => m.books && m.books[b] ? `<span>${b === "fanduel" ? "FanDuel" : "DraftKings"}</span><span><b>${fmt(m.books[b].line)}</b> · over ${odds(m.books[b].over)} / under ${odds(m.books[b].under)} · ${pctf(m.books[b].fair)} no-vig over</span>` : "").join("");
@@ -773,9 +998,33 @@ $("dclose").onclick = closePlayer;
 $("scrim").onclick = closePlayer;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && S.open) closePlayer(); });
 
+function weightsTable(m) {
+  return m.weights ? `<div class="sub2" style="margin-top:10px">Feature-group weights (share of the projection, mean |SHAP|)</div>
+      <table><thead><tr><th>Group</th><th class="num">Learned</th><th class="num">Applied</th></tr></thead><tbody>
+        ${Object.keys(m.weights.applied).map(g => `<tr><td>${esc(g)}</td><td class="num">${(m.weights.learned[g] * 100).toFixed(1)}%</td><td class="num"><b>${(m.weights.applied[g] * 100).toFixed(1)}%</b>${Math.abs(m.weights.factor[g] - 1) > 0.001 ? ` <span class="sub2">×${m.weights.factor[g].toFixed(2)}</span>` : ""}</td></tr>`).join("")}
+      </tbody></table>` : "";
+}
+function renderModelTD(m) {
+  const v = m.validation;
+  return `<div>
+      <h2>Anytime TD (RB/WR/TE/QB) <span class="sub2">· held-out ${v.season}, ${v.n.toLocaleString()} player-games · trained on ${m.train_rows.toLocaleString()}</span></h2>
+      <table><tbody>
+        <tr><td>Scored 1+ TD in the held-out games</td><td class="num">${pctf(v.rate)}</td></tr>
+        <tr><td>Brier score: model raw → calibrated / rolling TD rate / no skill</td><td class="num">${v.brier_raw} → <b>${v.brier_cal}</b> / ${v.brier_naive} / ${v.brier_base}</td></tr>
+        <tr><td>Log-loss: model / rolling TD rate</td><td class="num"><b>${v.logloss}</b> / ${v.logloss_naive}</td></tr>
+        <tr><td>AUC (ranking scorers above non-scorers): model / rolling TD rate</td><td class="num"><b>${v.auc}</b> / ${v.auc_naive}</td></tr>
+        ${Object.entries(v.by_pos || {}).map(([pos, b]) => `<tr><td class="sub2">${pos} only (${b.n.toLocaleString()} games, ${pctf(b.rate)} scored): Brier model / rolling rate · AUC</td><td class="num">${b.brier} / ${b.brier_naive} · ${b.auc ?? "—"}</td></tr>`).join("")}
+        ${v.bins.map(x => `<tr><td class="sub2">Calibration ${x.bucket} (${x.n.toLocaleString()} players)</td><td class="num">said ${pctf(x.pred)} · hit ${pctf(x.hit)}</td></tr>`).join("")}
+      </tbody></table>
+      ${weightsTable(m)}
+      <div class="sub2" style="margin-top:10px">Top features (LightGBM gain)</div>
+      <div class="imp">${m.importance.slice(0, 10).map(([f, g]) => `<span>${esc(f)}</span><i style="width:${(g / m.importance[0][1] * 100).toFixed(0)}%"></i><span>${(g * 100).toFixed(1)}%</span>`).join("")}</div>
+    </div>`;
+}
 function renderModel() {
-  $("model").innerHTML = ["rec", "rush"].map(k => {
+  $("model").innerHTML = ["rec", "rush", "td"].map(k => {
     const m = S.data.model[k]; if (!m) return "";
+    if (k === "td") return renderModelTD(m);
     const v = m.validation;
     return `<div>
       <h2>${k === "rec" ? "Receiving yards (RB/WR/TE)" : "Rushing yards (RB/QB)"} <span class="sub2">· held-out ${v.season}, ${v.n.toLocaleString()} player-games · trained on ${m.train_rows.toLocaleString()}</span></h2>
@@ -853,9 +1102,14 @@ function seg(id, onPick, multi) {
     S.slide = 0; render();
   });
 }
-seg("stat", v => S.stat = v); seg("posf", null, true); seg("topMode", v => S.top = v);
+seg("stat", v => { S.stat = v; if (!cols().some(c => c.k === S.sort)) S.sort = "prob"; renderHead(); }); seg("posf", null, true); seg("topMode", v => S.top = v);
 ["lineMode", "lineVal", "q", "hideOut", "kalshiOnly"].forEach(id => $(id).addEventListener("input", () => {
-  if (id === "lineMode") $("lineVal").disabled = $("lineMode").value !== "fixed";
+  if (id === "lineMode") {
+    const v = $("lineMode").value, lv = $("lineVal");
+    lv.disabled = v !== "fixed" && v !== "target";
+    if (v === "target") { lv.value = 71; lv.step = 1; lv.min = 1; lv.max = 99; lv.title = "Target probability, %"; lv.setAttribute("aria-label", "Target probability, %"); }
+    else if (v === "fixed") { lv.value = 49.5; lv.step = 5; lv.removeAttribute("min"); lv.removeAttribute("max"); lv.title = "Fixed line, yards"; lv.setAttribute("aria-label", "Fixed line"); }
+  }
   S.slide = 0; render();
 }));
 $("filtersToggle").onclick = () => {
