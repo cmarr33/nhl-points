@@ -137,6 +137,10 @@
   #slip .sb { border-top: 1px solid var(--grid); max-height: 60vh; overflow-y: auto; }
   #slip.closed .sb { display: none; }
   #slip .sl { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px 24px; gap: 8px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--grid); font-size: 13px; }
+  #slip .sg { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 14px 5px; background: var(--surface-2); border-bottom: 1px solid var(--grid); font-size: 12px; font-weight: 650; }
+  #slip .sg > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
+  #slip .sg img { width: 16px; height: 16px; }
+  #slip .sg .sub2 { font-weight: 400; }
   #slip .sl .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #slip .sl .pv { text-align: right; font-size: 11.5px; color: var(--muted); line-height: 1.3; }
   #slip .sl .pv b { color: var(--ink); font-size: 13.5px; }
@@ -374,7 +378,7 @@
         <li><b>71%+ on Kalshi lines</b> — every Kalshi strike (receiving, rushing and 1+ TD) where the model and Kalshi both give the same side at least 71% (OVER/YES at the price, or UNDER/NO at 1 − price). For each player and stat it keeps the qualifying line Kalshi prices lowest, the one nearest 71% with the best payout, and ranks them by edge. Choose <i>Target probability (%)</i> under "Line to compare against" to change 71% to any target. That mode also sets each player's line to the highest yardage the model still gives that chance of going over.</li>
         <li><b>Pick &amp; edge</b> — the pick is OVER when the model gives better than 50% to go over the line, otherwise UNDER. <i>Edge</i> is the model's chance for that side minus the market's no-vig chance (FanDuel/DraftKings over/under prices, or the Kalshi price). It only shows when the line is a market line.</li>
         <li><b>Training &amp; validation</b> — the weekly model is trained on every game before the week shown, so finished games this week (e.g. Thursday night) are true out-of-sample checks in the Result column. Accuracy, interval coverage and calibration below come from a held-out season (the current season's earlier weeks once there are enough of them).</li>
-        <li><b>Lines</b> — <i>Best available</i> uses the FanDuel line, then DraftKings, then the Kalshi strike priced closest to 50/50, then the model's own median when no market lists the player. FanDuel/DraftKings lines are pulled once per game, on the first daily refresh (9:30 AM) within 30 hours of kickoff. Kalshi is refreshed every run. The ± buttons move a player's line in 5-yard steps, and the change is saved in this browser.</li>
+        <li><b>Lines</b> — <i>Best available</i> uses the FanDuel line, then DraftKings, then the Kalshi strike priced closest to 50/50, then the model's own median when no market lists the player. FanDuel/DraftKings lines are pulled once per game, on the first daily refresh (10 AM Eastern) within 30 hours of kickoff. The dashboard refreshes once a day at 10 AM Eastern, and Kalshi is refreshed on each run. The ± buttons move a player's line in 5-yard steps, and the change is saved in this browser.</li>
       </ul>
       <p class="sub2">Data: nflverse (play-by-play, participation, snap counts, rosters, injuries, schedules and lines). Odds: FanDuel, DraftKings (The Odds API) and Kalshi public markets. Projections are statistical estimates, not guarantees.</p>
     </details>
@@ -782,9 +786,16 @@ document.addEventListener("click", e => {
   toggleSlip(id, kind, parseFloat(line), over === "1");
 }, true);
 const american = p => p <= 0 || p >= 1 ? "—" : p >= 0.5 ? `${-Math.round(p / (1 - p) * 100)}` : `+${Math.round((1 - p) / p * 100)}`;
+// legs grouped by game, games in kickoff order (the order of the games strip), legs in the order added
+function slipGroups(legs) {
+  const order = new Map(S.data.games.map((g, i) => [g.id, i])), by = new Map();
+  for (const leg of legs) { const id = leg[1].p.game_id; if (!by.has(id)) by.set(id, []); by.get(id).push(leg); }
+  return [...by.entries()].sort((a, b) => (order.get(a[0]) ?? 99) - (order.get(b[0]) ?? 99))
+    .map(([id, gl]) => [S.data.games.find(g => g.id === id), gl]);
+}
 function renderSlip() {
   const el = $("slip");
-  const legs = S.slip.map(l => [l, slipLeg(l)]).filter(([, x]) => x);
+  const legs = S.slip.map((l, i) => [l, slipLeg(l), i]).filter(([, x]) => x);
   const docked = S.slipOpen && matchMedia(DOCK).matches;
   document.body.classList.toggle("slip-open", docked);
   el.style.top = docked ? `${document.querySelector("header").offsetHeight + 12}px` : "";
@@ -802,11 +813,13 @@ function renderSlip() {
   const settled = legs.filter(([, x]) => x.res != null), lost = settled.some(([, x]) => !x.res);
   el.innerHTML = `<button class="sh" data-sact="toggle"><b>Bet slip · ${legs.length}</b><span class="odds">model hit <b>${(prob * 100).toFixed(1)}%</b>${allMkt != null ? ` · market <b>${(allMkt * 100).toFixed(1)}%</b>` : ""} ${S.slipOpen ? "▾" : "▴"}</span></button>
     <div class="sb">
-      ${legs.map(([l, x], i) => `<div class="sl">
-        <div class="who">${esc(x.p.name)} <span class="posb">${esc(x.p.pos)}</span><span class="sub2" style="display:block">${esc(x.p.team)} ${x.p.home ? "vs" : "@"} ${esc(x.p.opp)}${x.res != null ? ` · <span class="res ${x.res ? "hit" : "miss"}">${x.res ? "won" : "lost"}</span>` : ""}</span></div>
+      ${slipGroups(legs).map(([g, gl]) => `<div class="sg"><span>${g ? `<img src="${esc(g.away.logo)}" alt="">${esc(g.away.abbr)} @ <img src="${esc(g.home.logo)}" alt="">${esc(g.home.abbr)}` : "Game"}</span>
+        <span class="sub2">${g ? esc(g.status) : ""}${gl.length > 1 ? ` · <span class="warn" title="Legs from the same game move together">same game ×${gl.length}</span>` : ""}</span></div>` +
+      gl.map(([l, x, i]) => `<div class="sl">
+        <div class="who">${esc(x.p.name)} <span class="posb">${esc(x.p.pos)}</span><span class="sub2" style="display:block">${esc(x.p.team)}${x.res != null ? ` · <span class="res ${x.res ? "hit" : "miss"}">${x.res ? "won" : "lost"}</span>` : ""}</span></div>
         <button class="pick ${l.over ? "over" : "under"}" data-sact="flip" data-i="${i}" title="Switch sides">${legLabel(l)}</button>
         <div class="pv"><b>${Math.round(x.model * 100)}%</b><div>${x.mkt != null ? `${Math.round(x.mkt * 100)}% ${x.src === "Kalshi" ? "KS" : x.src === "FanDuel" ? "FD" : "DK"}` : "no mkt"}</div></div>
-        <button class="ic" data-sact="remove" data-i="${i}" title="Remove">✕</button></div>`).join("")}
+        <button class="ic" data-sact="remove" data-i="${i}" title="Remove">✕</button></div>`).join("")).join("")}
       <div class="sf">
         <div class="row"><span>Model hit chance (all ${legs.length} must hit)</span><b>${(prob * 100).toFixed(1)}%</b></div>
         <div class="row"><span>Fair payout at the model's chance</span><b>${(1 / prob).toFixed(2)}× (${american(prob)})</b></div>
