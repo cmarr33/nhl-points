@@ -170,6 +170,8 @@
   #slip .sb { border-top: 1px solid var(--grid); max-height: 55vh; overflow-y: auto; }
   #slip.closed .sb { display: none; }
   #slip .sl { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px 26px; gap: 8px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--grid); font-size: 13px; }
+  #slip .gh { display: flex; justify-content: space-between; gap: 8px; padding: 6px 14px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #888); background: var(--grid); }
+  #slip .gh .gn { font-weight: 600; text-transform: none; letter-spacing: 0; }
   #slip .sl .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #slip .sl .pick { padding: 3px 7px; border: 0; cursor: pointer; }
   #slip .sf { padding: 10px 14px; font-size: 12px; color: var(--ink-2); display: grid; gap: 4px; }
@@ -794,8 +796,24 @@ document.addEventListener("click", e => {
   const [id, stat, line, over] = b.dataset.slip.split("|");
   toggleSlip(id, stat, parseFloat(line), over === "1");
 });
+// Slip legs grouped by game, games in tip-off order, legs in the order they were added
+function slipGroups(legs) {
+  const games = (S.data && S.data.games) || [], groups = new Map();
+  legs.forEach(leg => {
+    const p = leg[1].p, gid = p.game_id;
+    if (!groups.has(gid)) {
+      const g = games.find(x => x.id === gid);
+      const t = g && g.time ? new Date(g.time) : null;
+      const label = g ? `${g.away.abbr} @ ${g.home.abbr}` : p.home ? `${p.opp} @ ${p.team}` : `${p.team} @ ${p.opp}`;
+      const when = g && g.state && g.state !== "pre" ? (g.status || "") : t ? t.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+      groups.set(gid, { g: { label, when, t: t ? +t : Infinity }, legs: [] });
+    }
+    groups.get(gid).legs.push(leg);
+  });
+  return [...groups.values()].sort((a, b) => a.g.t - b.g.t).map(x => [x.g, x.legs]);
+}
 function renderSlip() {
-  const legs = S.slip.map(l => [l, slipLeg(l)]).filter(([, x]) => x);
+  const legs = S.slip.map((l, i) => [l, slipLeg(l), i]).filter(([, x]) => x);
   const el = $("slip");
   const docked = S.slipOpen && matchMedia(DOCK).matches;
   document.body.classList.toggle("slip-open", docked);
@@ -815,11 +833,11 @@ function renderSlip() {
   el.innerHTML = `<button class="sh" data-sact="toggle"><b>Bet slip · ${legs.length}</b><span class="odds">hit chance <b>${(prob * 100).toFixed(1)}%</b> · <b>${(1 / prob).toFixed(1)}x</b> ${S.slipOpen ? "▾" : "▴"}</span></button>
     <div class="dropzone">Drop here to add</div>
     <div class="sb">
-      ${legs.map(([l, x], i) => `<div class="sl">
-        <div class="who">${esc(x.p.name)}<span class="sub2" style="display:block">${esc(x.p.team)} ${x.p.home ? "vs" : "@"} ${esc(x.p.opp)} · ${x.src}</span></div>
+      ${slipGroups(legs).map(([g, gl]) => `<div class="gh"><span>${esc(g.label)}</span><span class="gn">${g.when}${gl.length > 1 ? ` · ${gl.length} legs` : ""}</span></div>` + gl.map(([l, x, i]) => `<div class="sl">
+        <div class="who">${esc(x.p.name)}<span class="sub2" style="display:block">${esc(x.p.team)} · ${x.src}</span></div>
         <button class="pick ${l.over ? "over" : "under"}" data-sact="flip" data-i="${i}" title="Switch OVER / UNDER">${l.over ? "OVER" : "UNDER"} ${fmt(l.line)} ${STAT_NAME[l.stat]}</button>
         <b class="num">${Math.round(x.prob * 100)}%</b>
-        <button class="ic" data-sact="remove" data-i="${i}" title="Remove">✕</button></div>`).join("")}
+        <button class="ic" data-sact="remove" data-i="${i}" title="Remove">✕</button></div>`).join("")).join("")}
       <div class="sf">
         <div class="row"><span>Hit chance (all ${legs.length} must hit)</span><b>${(prob * 100).toFixed(1)}%</b></div>
         <div class="row"><span>Fair payout</span><b>${(1 / prob).toFixed(2)}x (${american(prob)})</b></div>
