@@ -122,6 +122,39 @@
   .phead span:last-child { text-align: right; }
   #safeHead .sub2 { font-weight: 400; display: block; margin-top: 4px; }
 
+  /* bet slip */
+  button.pick { border: 0; cursor: pointer; font-family: inherit; }
+  button.pick.on { outline: 2px solid currentColor; outline-offset: 1px; }
+  button.pick:hover { filter: brightness(1.2); }
+  .addbtns { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+  .addbtns button { font-size: 13px; }
+  .addbtns button.on { border-color: var(--accent); background: rgba(57,135,229,.18); }
+  #slip { position: fixed; right: 20px; bottom: 16px; width: 380px; max-width: calc(100vw - 32px); z-index: 15; background: var(--surface); border: 1px solid var(--axis); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+  #slip .sh { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: transparent; border: 0; border-radius: 12px; text-align: left; }
+  #slip .sh b { font-size: 14px; }
+  #slip .sh .odds { margin-left: auto; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+  #slip .sh .odds b { color: var(--ink); font-size: 15px; }
+  #slip .sb { border-top: 1px solid var(--grid); max-height: 60vh; overflow-y: auto; }
+  #slip.closed .sb { display: none; }
+  #slip .sl { display: grid; grid-template-columns: minmax(0, 1fr) auto 64px 24px; gap: 8px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--grid); font-size: 13px; }
+  #slip .sl .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #slip .sl .pv { text-align: right; font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+  #slip .sl .pv b { color: var(--ink); font-size: 13.5px; }
+  #slip .ic { width: 24px; height: 24px; padding: 0; border-radius: 5px; }
+  #slip .sf { padding: 10px 14px; font-size: 12.5px; color: var(--ink-2); display: grid; gap: 5px; }
+  #slip .sf .row { display: flex; justify-content: space-between; gap: 10px; }
+  #slip .sf .row b { color: var(--ink); }
+  #slip .sf input { width: 90px; padding: 3px 8px; text-align: right; }
+  #slip .warn { color: var(--warn); }
+  #slip .empty { padding: 16px; text-align: left; }
+  #slip .acts2 { display: flex; gap: 8px; padding: 0 14px 12px; }
+  #slip .acts2 button { flex: 1; font-size: 12px; }
+  @media (min-width: 1150px) {
+    body.slip-open main { padding-right: 420px; }
+    body.slip-open #slip { bottom: 16px; }
+    body.slip-open #slip .sb { max-height: none; flex: 1; }
+  }
+
   /* legend */
   .legend { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
   .legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -241,6 +274,8 @@
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .why { grid-template-columns: minmax(0, 1fr) 90px 50px; }
     .drawer { padding: 16px 16px 40px; }
+    main { padding-bottom: 84px; }
+    #slip { right: 8px; left: 8px; bottom: 8px; width: auto; max-width: none; }
     .prow { grid-template-columns: 32px minmax(0, 1fr) 86px; row-gap: 4px; }
     .prow img { grid-row: 1 / span 2; width: 32px; height: 24px; }
     .prow .pick { grid-column: 2; grid-row: 2; justify-self: start; }
@@ -253,7 +288,7 @@
 <body>
 <header>
   <nav class="sport-tabs"><a href="https://cmarr33.github.io/nhl-points/">NHL Points</a><a href="https://cmarr33.github.io/nhl-points/nba/">NBA PRA</a><a href="./" aria-current="page">NFL Yards</a></nav>
-  <h1>NFL Yards Projection Agent <small>RB · WR · TE · QB yards &amp; anytime TD</small></h1>
+  <h1>NFL Yards Projection Agent <small>receiving, rushing &amp; passing yards · anytime TD</small></h1>
   <select id="week" aria-label="Week"></select>
   <div class="agent"><span class="dot" id="adot"></span><span id="astatus">Starting…</span></div>
 </header>
@@ -263,7 +298,7 @@
   <section class="panel">
     <button id="filtersToggle" aria-expanded="false" aria-controls="filters"><span>Filters</span><span class="sub2" id="filterSummary"></span></button>
     <div class="filters" id="filters">
-      <div class="fg"><span>Stat</span><div class="seg" id="stat"><button data-v="rec" aria-pressed="true">Receiving yards</button><button data-v="rush" aria-pressed="false">Rushing yards</button><button data-v="td" aria-pressed="false" title="Chance to score 1+ rushing or receiving touchdown">Anytime TD</button></div></div>
+      <div class="fg"><span>Stat</span><div class="seg" id="stat"><button data-v="rec" aria-pressed="true">Receiving yards</button><button data-v="rush" aria-pressed="false">Rushing yards</button><button data-v="pass" aria-pressed="false" title="Quarterbacks: one per team, the starter">Passing yards</button><button data-v="td" aria-pressed="false" title="Chance to score 1+ rushing or receiving touchdown">Anytime TD</button></div></div>
       <div class="fg"><span>Position</span><div class="seg" id="posf"><button data-v="RB" aria-pressed="true">RB</button><button data-v="WR" aria-pressed="true">WR</button><button data-v="TE" aria-pressed="true">TE</button><button data-v="QB" aria-pressed="true" title="Quarterbacks are projected for rushing yards">QB</button></div></div>
       <div class="fg"><span>Chance of going over the line (multi-select)</span><div class="buckets" id="buckets"></div></div>
       <div class="fg"><span>Line to compare against</span>
@@ -333,6 +368,8 @@
         <li><b>Opponent defense, adjusted for strength (DVOA-style)</b> — every defensive game is compared with what that offense normally does. Pass and rush EPA/play allowed minus the offense's own rolling EPA/play, pressure rate (sacks + QB hits per dropback) above the offense's norm, and receiving yards allowed to the player's position (RB/WR/TE), and rushing yards allowed to RBs, as a ratio to the offense's usual output. Each is then rolled over the defense's games (half-life 6). Two-high safety shell rate is the share of dropbacks in Cover 2 / 2-Man / Cover 4 / Cover 6, from participation charting. It carries the defense's latest charted rate when this season's charting isn't out yet. On the page each defense is ranked out of 32: 1st–8th is <i>tough</i>, 25th–32nd is <i>soft</i>.</li>
         <li><b>Game script</b> — implied team total (half the game total plus half the spread), point spread, game total, expected plays (team plays per game and plays the opponent allows), neutral-situation seconds per snap, pass rate over expected, home, dome and wind.</li>
         <li><b>Feature-group weights</b> — each projection is split into per-feature contributions (SHAP values) and grouped into usage, opponent defense, game script and team offense. By default each group carries the share the model learned. For receiving yards the weights are set by hand: game script 4%, usage 87.4%, and the other two groups split what's left in their learned proportions. That group's contributions are scaled to hit the share, and the projected distribution moves with the projection. The player panel's "Why" section shows these weighted contributions.</li>
+        <li><b>Quarterback passing yards</b> — the same model as receiving and rushing yards (XGBoost + LightGBM projection, seven LightGBM quantile models, conformal widening, Platt calibration), trained on games each QB started (half the snaps or more). It uses every input above plus the QB's rolling passing yards, attempts, yards per attempt, completion rate, pass aDOT and sack rate, the team's passing yards and attempts per game, and passing yards allowed (in total and per attempt) relative to the offenses each defense has faced. One QB per team, the same starter used for rushing.</li>
+        <li><b>Bet slip</b> — click any OVER/UNDER or YES/NO TD pick to add that leg at its current line; click again to remove it. Legs from any stat can be combined, up to 12. In the slip you can flip a leg's side or remove it. The slip multiplies the legs' calibrated model chances to get the parlay's hit chance and fair payout. It also multiplies the market chances, using the Kalshi price at that exact line or a matching FanDuel/DraftKings no-vig line. The model's expected return is the ratio of the two. Legs from the same game are correlated, so the product is only approximate for them. The slip is saved in this browser for the week.</li>
         <li><b>Anytime touchdown</b> — the chance of 1+ rushing or receiving touchdown (QBs: rushing only; passing TDs don't count). It uses the same model: the XGBoost + LightGBM pair with the same settings, fitted as yes/no classifiers. The two are averaged on the log-odds scale, then Platt-calibrated on the same held-out season, so a 71% TD chance means the same as a 71% yards chance. It uses every input above plus red-zone targets and carries, red-zone target and carry share, goal-line carries (inside the 5), rolling TDs per game, the team's TDs and red-zone plays, and touchdowns allowed to the player's position vs those offenses' norms. There is no yardage distribution, so the line is always 0.5 TDs (YES = scores). FanDuel/DraftKings usually only post a "Yes" price, so their market chance still includes the book's margin. Kalshi's is its 1+ touchdown market.</li>
         <li><b>71%+ on Kalshi lines</b> — every Kalshi strike (receiving, rushing and 1+ TD) where the model and Kalshi both give the same side at least 71% (OVER/YES at the price, or UNDER/NO at 1 − price). For each player and stat it keeps the qualifying line Kalshi prices lowest, the one nearest 71% with the best payout, and ranks them by edge. Choose <i>Target probability (%)</i> under "Line to compare against" to change 71% to any target. That mode also sets each player's line to the highest yardage the model still gives that chance of going over.</li>
         <li><b>Pick &amp; edge</b> — the pick is OVER when the model gives better than 50% to go over the line, otherwise UNDER. <i>Edge</i> is the model's chance for that side minus the market's no-vig chance (FanDuel/DraftKings over/under prices, or the Kalshi price). It only shows when the line is a market line.</li>
@@ -344,6 +381,7 @@
     <div class="model" id="model"></div>
   </section>
 </main>
+<aside id="slip" class="closed" aria-label="Bet slip"></aside>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dname"><button class="close" id="dclose" aria-label="Close">✕</button><div id="dbody"></div></aside>
 
@@ -385,7 +423,7 @@ const POS_PLURAL = { RB: "RBs", WR: "WRs", TE: "TEs", QB: "QBs" };
 const RUSH_POS = new Set(["RB", "QB"]);
 const runWhat = p => p.pos === "QB" ? "vs QB runs" : "vs RB runs";
 const S = { data: null, stat: "rec", pos: new Set(["RB", "WR", "TE", "QB"]), sort: "prob", dir: -1, buckets: new Set([0, 1, 2, 3]),
-  game: null, slide: 0, timer: null, offsets: {}, rows: [], top: "prob", open: null };
+  game: null, slide: 0, timer: null, offsets: {}, rows: [], top: "prob", open: null, slip: [], slipOpen: false, stake: 10, byId: {} };
 const $ = id => document.getElementById(id);
 const bucketOf = pct => pct <= 25 ? 0 : pct <= 50 ? 1 : pct <= 70 ? 2 : 3;
 const fmt = (v, d = 1) => v == null ? "—" : v.toFixed(d);
@@ -395,8 +433,9 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const odds = v => v == null ? "" : v > 0 ? `+${v}` : `${v}`;
 const ord = n => n == null ? "—" : n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 const when = iso => new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
-const STAT_LBL = { rec: "rec yds", rush: "rush yds", td: "anytime TD" };
-const KIND_POS = { rec: new Set(["RB", "WR", "TE"]), rush: RUSH_POS, td: new Set(["RB", "WR", "TE", "QB"]) };
+const STAT_LBL = { rec: "rec yds", rush: "rush yds", pass: "pass yds", td: "anytime TD" };
+const KIND_POS = { rec: new Set(["RB", "WR", "TE"]), rush: RUSH_POS, pass: new Set(["QB"]), td: new Set(["RB", "WR", "TE", "QB"]) };
+const KINDS = ["rec", "rush", "pass", "td"];
 const isTD = () => S.stat === "td";
 const LINE_STEP = 5, LINE_RANGE = 30;
 
@@ -422,11 +461,11 @@ function tier(rank) {
   return rank <= Math.round(n / 4) ? "tough" : rank > n - Math.round(n / 4) ? "soft" : "";
 }
 const tierWord = r => ({ tough: "tough", soft: "soft", "": "average" })[tier(r)];
-function matchupRank(p) { return S.stat === "rec" ? p.opp_def.rank.pos : S.stat === "td" ? p.opp_def.rank.td : p.opp_def.rank.rush; }
+function matchupRank(p) { const k = p.opp_def.rank; return { rec: k.pos, td: k.td, pass: k.pass, rush: k.rush }[S.stat]; }
 function matchupTag(p, short) {
   const r = matchupRank(p);
-  const what = S.stat === "rec" ? `vs ${POS_PLURAL[p.pos]}` : S.stat === "td" ? `TDs to ${POS_PLURAL[p.pos]}` : runWhat(p);
-  const lim = S.stat === "rec" ? `${POS_PLURAL[p.pos]} receiving yards` : S.stat === "td" ? `touchdowns by ${POS_PLURAL[p.pos]}` : `${p.pos} rushing yards`;
+  const what = { rec: `vs ${POS_PLURAL[p.pos]}`, td: `TDs to ${POS_PLURAL[p.pos]}`, pass: "vs QB passing", rush: runWhat(p) }[S.stat];
+  const lim = { rec: `${POS_PLURAL[p.pos]} receiving yards`, td: `touchdowns by ${POS_PLURAL[p.pos]}`, pass: "passing yards", rush: `${p.pos} rushing yards` }[S.stat];
   return `<span class="tag ${tier(r)}" title="${esc(p.opp)} defense ranks ${ord(r)} of ${S.data.n_defenses} at limiting ${lim} (1st = toughest), adjusted for the offenses it has faced">${short ? "" : what + " "}${ord(r)} · ${tierWord(r)}</span>`;
 }
 function scriptTag(p) {
@@ -480,7 +519,7 @@ function enrich() {
   for (const p of S.data.players) {
     const m = p[st];
     if (!m || m.proj == null) continue;
-    if (st === "rush" && !RUSH_POS.has(p.pos)) continue;
+    if (!KIND_POS[st].has(p.pos)) continue;
     let base = null;
     if (mode === "best") base = bookLine(m, "fanduel") || bookLine(m, "draftkings") || bookLine(m, "kalshi");
     else if (["fanduel", "draftkings", "kalshi"].includes(mode)) base = bookLine(m, mode);
@@ -497,7 +536,7 @@ function enrich() {
     const over = prob >= 0.5, pickP = over ? prob : 1 - prob;
     const edge = mkt == null ? null : over ? prob - mkt : mkt - prob;
     S.rows.push({ p, m, id: p.id, name: p.name, opp: p.opp, team: p.team, pos: p.pos, proj: m.proj, med: m.q[3], dist: m.q[5] - m.q[1],
-      use: st === "rec" ? p.usage.tgt : p.usage.carry, defRank: matchupRank(p), implied: p.script.implied,
+      use: st === "rec" ? p.usage.tgt : st === "pass" ? p.usage.att : p.usage.carry, defRank: matchupRank(p), implied: p.script.implied,
       bookline: base.src === "model" || base.src === "fixed" || base.src === "target" ? -1 : base.line,
       line, base, off, mkt, raw, prob, pct, bucket: bucketOf(pct), over, pickP, edge,
       actual: m.actual, kalshi: !!(m.kalshi && m.kalshi.featured) });
@@ -535,6 +574,7 @@ function render() {
     : [...upcoming].sort((a, b) => b.prob - a.prob || b.proj - a.proj).slice(0, 10);
   renderSlider(top);
   renderPicks();
+  renderSlip();
   const nk = rows.filter(r => r.kalshi).length;
   $("count").textContent = `${rows.length} players · ${nk} on Kalshi`;
   const mode = $("lineMode").value;
@@ -549,14 +589,14 @@ function render() {
 
 // ---- 71%+ on Kalshi lines: every Kalshi strike where the model and the market both give the same side >= t;
 // per player and stat keep the qualifying line with the lowest market price (best payout), rank by edge ----
-const KIND_LBL = { rec: "rec yds", rush: "rush yds", td: "TD" };
+const KIND_LBL = { rec: "rec yds", rush: "rush yds", pass: "pass yds", td: "TD" };
 function safePicks(t) {
   const q = $("q").value.trim().toLowerCase(), hideOut = $("hideOut").checked, out = [];
   for (const p of S.data.players) {
     if (p.played || !S.pos.has(p.pos) || (S.game && p.game_id !== S.game)) continue;
     if (hideOut && /doubtful|out/i.test(p.injury || "")) continue;
     if (q && !(p.name.toLowerCase().includes(q) || p.team.toLowerCase().includes(q) || p.opp.toLowerCase().includes(q))) continue;
-    for (const kind of ["rec", "rush", "td"]) {
+    for (const kind of KINDS) {
       const m = p[kind];
       if (!m || !KIND_POS[kind].has(p.pos) || !m.kalshi || !(m.kalshi.strikes || []).length) continue;
       let best = null;
@@ -593,7 +633,7 @@ function renderPicks() {
     return `<div class="prow" data-id="${esc(p.id)}" data-kind="${x.kind}" title="Kalshi price ${Math.round(x.mkt * 100)}¢ pays $1 → ${pay}× your stake">
       <img loading="lazy" src="${esc(p.headshot)}" onerror="this.style.visibility='hidden'" alt="">
       <div style="min-width:0"><div class="nm">${esc(p.name)}<span class="posb">${esc(p.pos)}</span></div><div class="sub2">${esc(p.team)} ${p.home ? "vs" : "@"} ${esc(p.opp)} · ${proj}</div></div>
-      <span class="pick ${x.side}">${pickLabel(x)}${x.kind === "td" ? "" : ` <span style="font-weight:600">${KIND_LBL[x.kind]}</span>`}</span>
+      <button class="pick ${x.side} ${inSlip(p.id, x.kind, x.line, x.side === "over") ? "on" : ""}" data-slip="${esc(p.id)}|${x.kind}|${x.line}|${x.side === "over" ? 1 : 0}" title="Add to your bet slip">${pickLabel(x)}${x.kind === "td" ? "" : ` <span style="font-weight:600">${KIND_LBL[x.kind]}</span>`}</button>
       <div class="pv"><b>${Math.round(x.model * 100)}%</b> / ${Math.round(x.mkt * 100)}%<div class="${x.edge >= 0 ? "pos" : "neg"}">${sgn(x.edge * 100, 0)} pts · ${pay}×</div></div>
     </div>`;
   };
@@ -688,10 +728,112 @@ function srcLabel(r) {
   if (isTD()) return { fanduel: "FanDuel", draftkings: "DraftKings", kalshi: "Kalshi", model: "no market" }[r.base.src];
   return { fanduel: "FanDuel", draftkings: "DraftKings", kalshi: "Kalshi", model: "model median", fixed: "fixed", target: `${Math.round(targetPct() * 100)}% target` }[r.base.src];
 }
+// the model's favored side; clicking it adds that leg to the bet slip (or takes it off)
 function pickBadge(r) {
   const lbl = isTD() ? (r.over ? "YES TD" : "NO TD") : `${r.over ? "OVER" : "UNDER"} ${fmt(r.line)}`;
-  return `<span class="pick ${r.over ? "over" : "under"} ${r.pickP < 0.55 ? "lean" : ""}" title="${r.pickP < 0.55 ? "Lean: close to a coin flip" : "Model's favored side"}">${lbl}</span>`;
+  if (r.p.played) return `<span class="pick ${r.over ? "over" : "under"} ${r.pickP < 0.55 ? "lean" : ""}">${lbl}</span>`;
+  const on = inSlip(r.id, S.stat, r.line, r.over);
+  return `<button class="pick ${r.over ? "over" : "under"} ${r.pickP < 0.55 ? "lean" : ""} ${on ? "on" : ""}" data-slip="${esc(r.id)}|${S.stat}|${r.line}|${r.over ? 1 : 0}" title="${r.pickP < 0.55 ? "Lean: close to a coin flip. " : "Model's favored side. "}${on ? "Click to remove from" : "Click to add to"} your bet slip">${lbl}</button>`;
 }
+// OVER / UNDER (YES / NO for TDs) buttons for the player panel
+function slipButtons(r) {
+  if (r.p.played) return "";
+  const td = isTD(), b = (over, pct) => {
+    const on = inSlip(r.id, S.stat, r.line, over);
+    return `<button class="${on ? "on" : ""}" data-slip="${esc(r.id)}|${S.stat}|${r.line}|${over ? 1 : 0}">${on ? "✓ In slip:" : "+ Add"} ${td ? (over ? "YES TD" : "NO TD") : `${over ? "OVER" : "UNDER"} ${fmt(r.line)} ${STAT_LBL[S.stat]}`} · ${pct}%</button>`;
+  };
+  return `<div class="addbtns">${b(true, r.pct)}${b(false, 100 - r.pct)}</div>`;
+}
+
+// ---- Bet slip: legs keep the stat and line they were added at; saved per week in this browser ----
+const SLIP_MAX = 12, DOCK = "(min-width: 1150px)";
+const inSlip = (id, kind, line, over) => S.slip.some(l => l.id === id && l.kind === kind && l.line === line && l.over === over);
+// one leg: model chance (calibrated, as on the page) and the market chance at that exact line
+// (Kalshi strike, else a FanDuel/DraftKings line that matches)
+function slipLeg(l) {
+  const p = S.byId[l.id], m = p && p[l.kind]; if (!m) return null;
+  let model, mkt = null, src = null;
+  if (l.kind === "td") model = calibrate(m.p, "td");
+  else model = calibrate(pOver(m.q, l.line), l.kind);
+  const s = m.kalshi && (m.kalshi.strikes || []).find(([x]) => x === l.line);
+  if (s) { mkt = s[1]; src = "Kalshi"; }
+  else for (const b of ["fanduel", "draftkings"]) {
+    const x = m.books && m.books[b];
+    if (x && x.line === l.line && x.fair != null) { mkt = x.fair; src = b === "fanduel" ? "FanDuel" : "DraftKings"; break; }
+  }
+  const res = m.actual == null ? null : l.kind === "td" ? (m.actual >= 1) === l.over : (m.actual > l.line) === l.over;
+  return { p, m, model: l.over ? model : 1 - model, mkt: mkt == null ? null : l.over ? mkt : 1 - mkt, src, res };
+}
+function legLabel(l) {
+  return l.kind === "td" ? (l.over ? "YES TD" : "NO TD") : `${l.over ? "OVER" : "UNDER"} ${fmt(l.line)} ${KIND_LBL[l.kind]}`;
+}
+function toggleSlip(id, kind, line, over) {
+  const i = S.slip.findIndex(l => l.id === id && l.kind === kind && l.line === line);
+  if (i >= 0 && S.slip[i].over === over) S.slip.splice(i, 1);
+  else if (i >= 0) S.slip[i].over = over;
+  else if (S.slip.length < SLIP_MAX) { S.slip.push({ id, kind, line, over }); if (matchMedia(DOCK).matches) S.slipOpen = true; }
+  save(); render(); if (S.open) openPlayer(S.open);
+}
+// capture phase: a pick inside a row / slide / card adds to the slip without opening the player panel
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-slip]"); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const [id, kind, line, over] = b.dataset.slip.split("|");
+  toggleSlip(id, kind, parseFloat(line), over === "1");
+}, true);
+const american = p => p <= 0 || p >= 1 ? "—" : p >= 0.5 ? `${-Math.round(p / (1 - p) * 100)}` : `+${Math.round((1 - p) / p * 100)}`;
+function renderSlip() {
+  const el = $("slip");
+  const legs = S.slip.map(l => [l, slipLeg(l)]).filter(([, x]) => x);
+  const docked = S.slipOpen && matchMedia(DOCK).matches;
+  document.body.classList.toggle("slip-open", docked);
+  el.style.top = docked ? `${document.querySelector("header").offsetHeight + 12}px` : "";
+  el.className = S.slipOpen ? "" : "closed";
+  if (!legs.length) {
+    el.innerHTML = `<button class="sh" data-sact="toggle"><b>Bet slip</b><span class="odds">empty ${S.slipOpen ? "▾" : "▴"}</span></button>
+      <div class="sb"><div class="empty sub2">Click any <b>OVER / UNDER</b> or <b>YES / NO TD</b> pick (in the table, the Top 10, the 71%+ list or a player's panel) to add it. Legs from different stats can be combined. Up to ${SLIP_MAX} legs.</div></div>`;
+    return;
+  }
+  const prob = legs.reduce((a, [, x]) => a * x.model, 1);
+  const allMkt = legs.every(([, x]) => x.mkt != null) ? legs.reduce((a, [, x]) => a * x.mkt, 1) : null;
+  const games = {}; legs.forEach(([, x]) => games[x.p.game_id] = (games[x.p.game_id] || 0) + 1);
+  const sameGame = Object.values(games).some(n => n > 1);
+  const stake = Math.max(0, parseFloat(S.stake) || 0);
+  const settled = legs.filter(([, x]) => x.res != null), lost = settled.some(([, x]) => !x.res);
+  el.innerHTML = `<button class="sh" data-sact="toggle"><b>Bet slip · ${legs.length}</b><span class="odds">model hit <b>${(prob * 100).toFixed(1)}%</b>${allMkt != null ? ` · market <b>${(allMkt * 100).toFixed(1)}%</b>` : ""} ${S.slipOpen ? "▾" : "▴"}</span></button>
+    <div class="sb">
+      ${legs.map(([l, x], i) => `<div class="sl">
+        <div class="who">${esc(x.p.name)} <span class="posb">${esc(x.p.pos)}</span><span class="sub2" style="display:block">${esc(x.p.team)} ${x.p.home ? "vs" : "@"} ${esc(x.p.opp)}${x.res != null ? ` · <span class="res ${x.res ? "hit" : "miss"}">${x.res ? "won" : "lost"}</span>` : ""}</span></div>
+        <button class="pick ${l.over ? "over" : "under"}" data-sact="flip" data-i="${i}" title="Switch sides">${legLabel(l)}</button>
+        <div class="pv"><b>${Math.round(x.model * 100)}%</b><div>${x.mkt != null ? `${Math.round(x.mkt * 100)}% ${x.src === "Kalshi" ? "KS" : x.src === "FanDuel" ? "FD" : "DK"}` : "no mkt"}</div></div>
+        <button class="ic" data-sact="remove" data-i="${i}" title="Remove">✕</button></div>`).join("")}
+      <div class="sf">
+        <div class="row"><span>Model hit chance (all ${legs.length} must hit)</span><b>${(prob * 100).toFixed(1)}%</b></div>
+        <div class="row"><span>Fair payout at the model's chance</span><b>${(1 / prob).toFixed(2)}× (${american(prob)})</b></div>
+        <div class="row"><span>Market-implied chance / payout</span><b>${allMkt != null ? `${(allMkt * 100).toFixed(1)}% · ${(1 / allMkt).toFixed(2)}× (${american(allMkt)})` : "—"}</b></div>
+        ${allMkt != null ? `<div class="row"><span>Model edge on the parlay</span><b class="${prob >= allMkt ? "pos" : "neg"}">${sgn((prob / allMkt - 1) * 100, 0)}% expected return</b></div>` : `<div>The market numbers need a Kalshi strike or a matching FanDuel/DraftKings line on every leg.</div>`}
+        <div class="row"><span>Stake</span><span>$ <input type="number" min="0" step="5" value="${S.stake ?? 10}" data-sact="stake" aria-label="Stake"></span></div>
+        <div class="row"><span>Returns if it hits${allMkt != null ? " (market price)" : " (fair price)"}</span><b>$${(stake / (allMkt ?? prob)).toFixed(2)}</b></div>
+        ${settled.length ? `<div class="row"><span>Settled legs</span><b class="${lost ? "neg" : "pos"}">${settled.filter(([, x]) => x.res).length} of ${settled.length} won${lost ? " · slip lost" : ""}</b></div>` : ""}
+        ${sameGame ? `<div class="warn">Some legs are from the same game. Their results move together, so the real hit chance can differ from the product above.</div>` : ""}
+      </div>
+      <div class="acts2"><button data-sact="clear">Clear slip</button></div>
+    </div>`;
+}
+$("slip").addEventListener("click", e => {
+  const b = e.target.closest("[data-sact]"); if (!b || b.dataset.sact === "stake") return;
+  const a = b.dataset.sact, i = +b.dataset.i;
+  if (a === "toggle") { S.slipOpen = !S.slipOpen; renderSlip(); return; }
+  if (a === "flip") S.slip[i].over = !S.slip[i].over;
+  if (a === "remove") S.slip.splice(i, 1);
+  if (a === "clear") S.slip = [];
+  save(); render(); if (S.open) openPlayer(S.open);
+});
+$("slip").addEventListener("change", e => {
+  if (e.target.dataset.sact !== "stake") return;
+  S.stake = e.target.value; save(); renderSlip();
+});
+addEventListener("resize", () => renderSlip());
 function edgeText(r) {
   return r.edge == null ? `<span class="sub2">${["model", "fixed", "target"].includes(r.base.src) ? "no market line" : "moved off market"}</span>`
     : `<span class="${r.edge > 0 ? "pos" : "neg"}">${sgn(r.edge * 100, 0)} pts</span> <span class="sub2">vs market</span>`;
@@ -733,11 +875,13 @@ function renderTable(rows) {
     const p = r.p, m = r.m, u = p.usage, o = p.opp_def, rk = o.rank, sc = p.script, b = BUCKETS[r.bucket];
     const useCell = st === "rec"
       ? `${pctf(u.tgt)} of targets<div class="sub2">${pctf(u.route)} routes · ${pctf(u.snap)} snaps · ${fmt(u.targets)} tgt/g</div>`
+      : st === "pass"
+      ? `${fmt(u.att)} att/g<div class="sub2">${fmt(u.ypa, 1)} yds/att · ${pctf(u.cmp)} comp · ${pctf(u.sack_rate)} sacked</div>`
       : p.pos === "QB"
         ? `${fmt(u.carries)} rushes/g<div class="sub2">${fmt(u.scrambles)} scrambles · ${fmt(u.designed)} designed runs</div>`
         : `${pctf(u.carry)} of carries<div class="sub2">${fmt(u.carries)} carries/g · ${pctf(u.snap)} snaps</div>`;
-    const defSub = st === "rec"
-      ? `pass D ${ord(rk.pass_epa)} · pressure ${ord(rk.pressure)} · two-high ${ord(rk.two_high)}`
+    const defSub = st === "rec" || st === "pass"
+      ? `${st === "pass" ? `yds/att ${ord(rk.ypa)}` : `pass D ${ord(rk.pass_epa)}`} · pressure ${ord(rk.pressure)} · two-high ${ord(rk.two_high)}`
       : `run D (EPA) ${ord(rk.rush_epa)} · two-high ${ord(rk.two_high)}`;
     return `<tr data-id="${esc(p.id)}">
       <td><div class="pl"><img loading="lazy" src="${esc(p.headshot)}" onerror="this.style.visibility='hidden'" alt=""><div><div>${esc(p.name)}<span class="posb">${esc(p.pos)}</span>${p.injury ? `<span class="inj">● ${esc(p.injury)}</span>` : ""}</div><div class="sub">${esc(p.team)} · ${u.games} gp this season</div></div></div></td>
@@ -814,6 +958,8 @@ function renderSlider(top) {
             ? `<span class="chip">Red-zone touches <b>${fmt(r.use, 2)}</b>/g</span><span class="chip">TDs <b>${fmt(u.tds, 2)}</b>/g</span>`
             : st === "rec"
             ? `<span class="chip">Target share <b>${pctf(u.tgt)}</b></span><span class="chip">Routes <b>${pctf(u.route)}</b></span>`
+            : st === "pass"
+            ? `<span class="chip">Attempts <b>${fmt(u.att)}</b>/g</span><span class="chip">Yards/att <b>${fmt(u.ypa, 1)}</b></span>`
             : p.pos === "QB"
               ? `<span class="chip">Scrambles <b>${fmt(u.scrambles)}</b>/g</span><span class="chip">Designed runs <b>${fmt(u.designed)}</b>/g</span>`
               : `<span class="chip">Carry share <b>${pctf(u.carry)}</b></span><span class="chip">Carries <b>${fmt(u.carries)}</b>/g</span>`}
@@ -860,7 +1006,7 @@ function distChart(q, line, med) {
   // scale on the wider bins: a near-zero-width bin (e.g. a 0-catch floor) would otherwise flatten the chart
   const top = Math.max(...bins.filter(b => b[1] - b[0] >= 4).map(b => b[2]), 1e-6);
   const y = d => Math.max(8, H - 18 - d / top * (H - 30));
-  const ticks = [0, 25, 50, 75, 100, 125, 150, 200, 250].filter(t => t >= lo && t <= hi);
+  const ticks = (hi > 260 ? [0, 50, 100, 150, 200, 250, 300, 350, 400, 450] : [0, 25, 50, 75, 100, 125, 150, 200, 250]).filter(t => t >= lo && t <= hi);
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Distribution of projected yards">
     ${bins.map(([l, r, d]) => `<rect x="${x(l)}" y="${y(d)}" width="${Math.max(0, x(r) - x(l) - 1)}" height="${H - 18 - y(d)}" fill="${l >= line ? "rgba(63,191,63,.45)" : "rgba(57,135,229,.45)"}"/>`).join("")}
     <line x1="${x(med)}" x2="${x(med)}" y1="8" y2="${H - 18}" stroke="#f0efec" stroke-width="1.5"/>
@@ -921,6 +1067,7 @@ function openPlayerTD(r) {
       <div><b>${fmt(r.use, 2)}</b><span>red-zone touches per game</span></div>
       <div>${r.actual != null ? `<b class="res ${r.actual >= 1 ? "hit" : "miss"}">${r.actual} TD</b><span>actual</span>` : `<b>${pickBadge(r)}</b><span>${r.edge == null ? "no market price to compare" : `${sgn(r.edge * 100, 0)} pts vs market`}</span>`}</div>
     </div>
+    ${slipButtons(r)}
     <div class="dsec">Last ${p.log.length} games <small>touchdowns · scored in ${scored} of ${p.log.length}</small></div>
     ${logChart(p.log, 0.5, "td")}
     <div class="sub2">${p.log.map(x => `${x.rz ?? 0} RZ touches`).join(" | ")}</div>
@@ -949,7 +1096,7 @@ function openPlayer(id) {
   S.open = id;
   if (isTD()) return openPlayerTD(r);
   const p = r.p, m = r.m, u = p.usage, rk = p.opp_def.rank, sc = p.script, st = S.stat, g = gameOf(p) || {};
-  const key = st === "rec" ? "rec" : "rush";
+  const key = st;
   const books = ["fanduel", "draftkings"].map(b => m.books && m.books[b] ? `<span>${b === "fanduel" ? "FanDuel" : "DraftKings"}</span><span><b>${fmt(m.books[b].line)}</b> · over ${odds(m.books[b].over)} / under ${odds(m.books[b].under)} · ${pctf(m.books[b].fair)} no-vig over</span>` : "").join("");
   const kal = m.kalshi && m.kalshi.featured ? `<span>Kalshi</span><span>${m.kalshi.strikes && m.kalshi.strikes.length ? m.kalshi.strikes.map(([l, q]) => `${Math.ceil(l)}+ <b>${Math.round(q * 100)}%</b>`).join(" · ") : "listed, no tight quote"}</span>` : `<span>Kalshi</span><span class="sub2">not listed</span>`;
   $("dbody").innerHTML = `
@@ -962,18 +1109,20 @@ function openPlayer(id) {
       <div><b>${r.pct}%</b><span>chance over${r.mkt != null ? ` · market ${pctf(r.mkt)}` : ""}</span></div>
       <div>${r.actual != null ? `<b class="res ${r.actual > r.line ? "hit" : "miss"}">${fmt(r.actual, 0)}</b><span>actual · went ${r.actual > r.line ? "over" : "under"}</span>` : `<b>${pickBadge(r)}</b><span>${r.edge == null ? "no market line to compare" : `${sgn(r.edge * 100, 0)} pts vs market`}</span>`}</div>
     </div>
+    ${slipButtons(r)}
     <div class="dsec">Range of outcomes <small>green = over the line</small></div>
     ${distChart(m.q, r.line, r.med)}
     <div class="sub2">Likely ${fmt(Math.max(0, m.q[1]), 0)}–${fmt(m.q[5], 0)} yds (80% of the time) · 25–75%: ${fmt(Math.max(0, m.q[2]), 0)}–${fmt(m.q[4], 0)} yds</div>
     <div class="dsec">Last ${p.log.length} games <small>${STAT_LBL[st]} vs today's line</small></div>
     ${logChart(p.log, r.line, key)}
-    <div class="sub2">${p.log.map(x => `${x.tgt} tgt · ${x.car} car`).join(" | ")}</div>
+    <div class="sub2">${p.log.map(x => st === "pass" ? `${x.cmp ?? "—"}/${x.att ?? "—"}` : `${x.tgt} tgt · ${x.car} car`).join(" | ")}</div>
     <div class="dsec">Why the model projects ${fmt(r.proj)} <small>yards each factor adds or takes away</small></div>
     ${whyBlock(m, r.proj)}
     <div class="dsec">Matchup</div>
     <div class="mrows">
-      <span>${st === "rec" ? `vs ${POS_PLURAL[p.pos]}` : runWhat(p)}</span><span>${matchupTag(p, true)}</span>
-      ${st === "rec" ? `<span>Pass defense (adj. EPA)</span><span><span class="tag ${tier(rk.pass_epa)}">${ord(rk.pass_epa)} · ${tierWord(rk.pass_epa)}</span></span>
+      <span>${{ rec: `vs ${POS_PLURAL[p.pos]}`, pass: "Passing yards allowed" }[st] || runWhat(p)}</span><span>${matchupTag(p, true)}</span>
+      ${st === "pass" ? `<span>Yards per attempt allowed (adj.)</span><span><span class="tag ${tier(rk.ypa)}">${ord(rk.ypa)} · ${tierWord(rk.ypa)}</span></span>` : ""}
+      ${st === "rec" || st === "pass" ? `<span>Pass defense (adj. EPA)</span><span><span class="tag ${tier(rk.pass_epa)}">${ord(rk.pass_epa)} · ${tierWord(rk.pass_epa)}</span></span>
       <span>Pass rush</span><span>${ord(rk.pressure)} in pressure rate (${pctf(p.opp_def.pressure)})</span>` :
       `<span>Run defense (adj. EPA)</span><span><span class="tag ${tier(rk.rush_epa)}">${ord(rk.rush_epa)} · ${tierWord(rk.rush_epa)}</span></span>`}
       <span>Two-high safety shells</span><span>${ord(rk.two_high)} most (${pctf(p.opp_def.two_high)} of dropbacks)</span>
@@ -982,6 +1131,7 @@ function openPlayer(id) {
     </div>
     <div class="dsec">Usage <small>rolling, recent games count more</small></div>
     <div class="mrows">
+      ${p.pos === "QB" ? `<span>Passing</span><span>${fmt(u.att)} attempts · ${fmt(u.pass_avg)} yds per game · ${fmt(u.ypa, 2)} yds/att · ${pctf(u.cmp)} completions · aDOT ${fmt(u.pass_adot)} · sacked on ${pctf(u.sack_rate)} of dropbacks</span>` : ""}
       <span>Snaps / routes</span><span>${pctf(u.snap)} of snaps · ${pctf(u.route)} of dropbacks</span>
       <span>Targets</span><span>${pctf(u.tgt)} share · ${fmt(u.targets)} per game · aDOT ${fmt(u.adot)}</span>
       <span>Air yards / WOPR</span><span>${pctf(u.air)} share · WOPR ${fmt(u.wopr, 2)}</span>
@@ -1022,12 +1172,12 @@ function renderModelTD(m) {
     </div>`;
 }
 function renderModel() {
-  $("model").innerHTML = ["rec", "rush", "td"].map(k => {
+  $("model").innerHTML = KINDS.map(k => {
     const m = S.data.model[k]; if (!m) return "";
     if (k === "td") return renderModelTD(m);
     const v = m.validation;
     return `<div>
-      <h2>${k === "rec" ? "Receiving yards (RB/WR/TE)" : "Rushing yards (RB/QB)"} <span class="sub2">· held-out ${v.season}, ${v.n.toLocaleString()} player-games · trained on ${m.train_rows.toLocaleString()}</span></h2>
+      <h2>${{ rec: "Receiving yards (RB/WR/TE)", rush: "Rushing yards (RB/QB)", pass: "Passing yards (starting QB)" }[k]} <span class="sub2">· held-out ${v.season}, ${v.n.toLocaleString()} player-games · trained on ${m.train_rows.toLocaleString()}</span></h2>
       <table><tbody>
         <tr><td>Mean abs. error: projection / median / rolling average</td><td class="num"><b>${v.mae}</b> / <b>${v.mae_median}</b> / ${v.mae_naive}</td></tr>
         <tr><td>RMSE: projection / rolling average</td><td class="num"><b>${v.rmse}</b> / ${v.rmse_naive}</td></tr>
@@ -1049,8 +1199,14 @@ function renderModel() {
 
 // Your line adjustments are kept per week in this browser.
 const storeKey = () => `nfl-yards-${S.data.season}-${S.data.week}`;
-function save() { try { localStorage.setItem(storeKey(), JSON.stringify({ offsets: S.offsets })); } catch (e) {} }
-function restore() { try { S.offsets = JSON.parse(localStorage.getItem(storeKey()) || "{}").offsets || {}; } catch (e) { S.offsets = {}; } }
+function save() { try { localStorage.setItem(storeKey(), JSON.stringify({ offsets: S.offsets, slip: S.slip, slipOpen: S.slipOpen, stake: S.stake })); } catch (e) {} }
+function restore() {
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem(storeKey()) || "{}"); } catch (e) {}
+  S.offsets = st.offsets || {};
+  S.slip = Array.isArray(st.slip) ? st.slip.filter(l => l && l.kind && l.id) : [];
+  S.slipOpen = !!st.slipOpen; S.stake = st.stake ?? 10;
+}
 
 function renderGames() {
   const g = S.data.games;
@@ -1078,6 +1234,7 @@ async function load(name) {
     const d = await (await fetch(`${DATA}${sel.value}.json`, { cache: "no-store" })).json();
     const sameWeek = S.data && S.data.season === d.season && S.data.week === d.week;
     S.data = d;
+    S.byId = Object.fromEntries(d.players.map(p => [p.id, p]));
     if (!sameWeek) { restore(); S.game = null; closePlayer(); }
     if (!d.games.some(g => g.id === S.game)) S.game = null;
     renderGames(); renderHead(); render(); renderModel(); restart();
