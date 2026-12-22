@@ -159,6 +159,30 @@
     body.slip-open #slip .sb { max-height: none; flex: 1; }
   }
 
+  /* results view */
+  body.view-results .proj-only { display: none !important; }
+  body:not(.view-results) .res-only { display: none !important; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 6px; }
+  .tile { background: var(--surface-2); border-radius: 9px; padding: 10px 12px; }
+  .tile b { display: block; font-size: 22px; line-height: 1.15; }
+  .tile span { font-size: 12px; color: var(--muted); }
+  .rescols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px 28px; }
+  .calrow { display: grid; grid-template-columns: 78px minmax(0, 1fr) 150px; gap: 10px; align-items: center; font-size: 12.5px; padding: 4px 0; }
+  .calbar { position: relative; height: 14px; background: var(--grid); border-radius: 3px; }
+  .calbar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; background: var(--b2); }
+  .calbar em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--warn); }
+  .calrow .v { text-align: right; color: var(--ink-2); }
+  .range .x { position: absolute; top: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--soft); border: 2px solid var(--surface); }
+  .range .x.miss { background: var(--bad); }
+  .flag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+  .flag.warnf { color: var(--warn); }
+  .restable td { padding: 6px 8px; }
+  .restable tbody tr { cursor: pointer; }
+  .restable tbody tr:hover td { background: var(--surface-2); }
+  .gsep td { background: var(--surface-2); font-weight: 650; font-size: 12.5px; cursor: default; }
+  .trk { font-size: 12.5px; }
+  .trk td, .trk th { padding: 5px 6px; cursor: default; }
+
   /* legend */
   .legend { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
   .legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -293,6 +317,7 @@
 <header>
   <nav class="sport-tabs"><a href="https://cmarr33.github.io/nhl-points/">NHL Points</a><a href="https://cmarr33.github.io/nhl-points/nba/">NBA PRA</a><a href="./" aria-current="page">NFL Yards</a></nav>
   <h1>NFL Yards Projection Agent <small>receiving, rushing &amp; passing yards · anytime TD</small></h1>
+  <div class="seg small" id="view"><button data-v="proj" aria-pressed="true">Projections</button><button data-v="results" aria-pressed="false" title="How the pregame projections and probabilities did">Results</button></div>
   <select id="week" aria-label="Week"></select>
   <div class="agent"><span class="dot" id="adot"></span><span id="astatus">Starting…</span></div>
 </header>
@@ -305,7 +330,7 @@
       <div class="fg"><span>Stat</span><div class="seg" id="stat"><button data-v="rec" aria-pressed="true">Receiving yards</button><button data-v="rush" aria-pressed="false">Rushing yards</button><button data-v="pass" aria-pressed="false" title="Quarterbacks: one per team, the starter">Passing yards</button><button data-v="td" aria-pressed="false" title="Chance to score 1+ rushing or receiving touchdown">Anytime TD</button></div></div>
       <div class="fg"><span>Position</span><div class="seg" id="posf"><button data-v="RB" aria-pressed="true">RB</button><button data-v="WR" aria-pressed="true">WR</button><button data-v="TE" aria-pressed="true">TE</button><button data-v="QB" aria-pressed="true" title="Quarterbacks are projected for rushing yards">QB</button></div></div>
       <div class="fg"><span>Chance of going over the line (multi-select)</span><div class="buckets" id="buckets"></div></div>
-      <div class="fg"><span>Line to compare against</span>
+      <div class="fg proj-only"><span>Line to compare against</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <select id="lineMode">
             <option value="best">Best available (FanDuel → DraftKings → Kalshi)</option>
@@ -322,13 +347,33 @@
       </div>
       <div class="fg"><span>Search</span><input type="search" id="q" placeholder="Player or team"></div>
       <div class="fg">
-        <label class="ck" title="Only players with a Kalshi market for the selected stat this week"><input type="checkbox" id="kalshiOnly"> Player odds included on Kalshi</label>
+        <label class="ck proj-only" title="Only players with a Kalshi market for the selected stat this week"><input type="checkbox" id="kalshiOnly"> Player odds included on Kalshi</label>
         <label class="ck" title="Players ruled Out are always left off; this also hides Doubtful"><input type="checkbox" id="hideOut" checked> Hide injured (Doubtful)</label>
       </div>
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel res-only" id="results">
+    <div class="toph">
+      <h2>Results <span class="sub2" id="resSub"></span></h2>
+      <div class="seg small" id="resScope"><button data-v="week" aria-pressed="true">Selected week</button><button data-v="season" aria-pressed="false">Season to date</button></div>
+      <div class="seg small" id="resSort"><button data-v="miss" aria-pressed="true">Biggest misses</button><button data-v="conf" aria-pressed="false">Most confident</button><button data-v="game" aria-pressed="false">By game</button></div>
+    </div>
+    <div class="tiles" id="resTiles"></div>
+    <div class="rescols">
+      <div><div class="dsec">Calibration <small>model's chance of going over the line vs how often it did</small></div><div id="resCal"></div></div>
+      <div><div class="dsec">71%+ on Kalshi lines <small>the picks that list showed before kickoff</small></div><div id="resSafe"></div></div>
+    </div>
+    <div class="dsec">Every player <small id="resCount"></small></div>
+    <div class="legend">
+      <span><span class="range"><span class="w" style="left:5%;width:90%"></span><span class="b" style="left:22%;width:50%"></span><span class="m" style="left:42%"></span><span class="l" style="left:55%"></span><span class="x" style="left:70%"></span></span> pregame range, white = median, orange = line, green/red dot = actual</span>
+      <span><span class="flag">late</span> snapshot taken after kickoff (rebuilt week; projections still use only earlier games, market prices may be missing)</span>
+      <span><span class="flag warnf">left early</span> played under 60% of his usual snaps</span>
+    </div>
+    <div style="overflow-x:auto"><table class="restable"><thead><tr id="resHead"></tr></thead><tbody id="resBody"></tbody></table></div>
+  </section>
+
+  <section class="panel proj-only">
     <div class="toph">
       <h2>Top 10 Projected</h2>
       <div class="seg small" id="topMode"><button data-v="prob" aria-pressed="true">Highest probability</button><button data-v="edge" aria-pressed="false">Best edges vs market</button></div>
@@ -342,12 +387,12 @@
     <div class="dots" id="dots"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel proj-only">
     <h2 id="safeHead"></h2>
     <div class="picks" id="pickSafe"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel proj-only">
     <h2>All projections <span class="sub2" id="count"></span> <span class="sub2 hint">· click a player for details</span></h2>
     <div class="legend">
       <span><span class="range"><span class="w" style="left:5%;width:90%"></span><span class="b" style="left:22%;width:50%"></span><span class="m" style="left:42%"></span><span class="l" style="left:55%"></span></span> blue = likely range (10–90%), white = median, orange = line</span>
@@ -373,6 +418,7 @@
         <li><b>Game script</b> — implied team total (half the game total plus half the spread), point spread, game total, expected plays (team plays per game and plays the opponent allows), neutral-situation seconds per snap, pass rate over expected, home, dome and wind.</li>
         <li><b>Feature-group weights</b> — each projection is split into per-feature contributions (SHAP values) and grouped into usage, opponent defense, game script and team offense. By default each group carries the share the model learned. For receiving yards the weights are set by hand: game script 4%, usage 87.4%, and the other two groups split what's left in their learned proportions. That group's contributions are scaled to hit the share, and the projected distribution moves with the projection. The player panel's "Why" section shows these weighted contributions.</li>
         <li><b>Quarterback passing yards</b> — the same model as receiving and rushing yards (XGBoost + LightGBM projection, seven LightGBM quantile models, conformal widening, Platt calibration), trained on games each QB started (half the snaps or more). It uses every input above plus the QB's rolling passing yards, attempts, yards per attempt, completion rate, pass aDOT and sack rate, the team's passing yards and attempts per game, and passing yards allowed (in total and per attempt) relative to the offenses each defense has faced. One QB per team, the same starter used for rushing.</li>
+        <li><b>Results</b> — every run before kickoff saves each player's projection, likely range, chance over the line, the model's pick and the market prices. That copy is frozen at kickoff and graded once the game is final. Picks are graded at the line the default <i>Best available</i> mode used (FanDuel, then DraftKings, then the Kalshi strike nearest 50/50, else the model median). A pick wins when the actual lands on the model's side, and lines landed on exactly are pushes. Players who didn't play are left out. The Results view shows won–lost records, how often the actual landed inside the 10–90% range, the average miss, calibration by probability range, model vs market Brier score, and the record of the "71%+ on Kalshi lines" list. Weeks 8–15 were rebuilt afterwards with the same week-by-week models (flagged <i>late</i>). Their projections use only earlier games, but their Kalshi prices were gone by then, and FanDuel/DraftKings lines survive only for weeks 14–15. Each player's panel shows his track record, with pregame projections marked on his game log.</li>
         <li><b>Bet slip</b> — click any OVER/UNDER or YES/NO TD pick to add that leg at its current line; click again to remove it. Legs from any stat can be combined, up to 12. In the slip you can flip a leg's side or remove it. The slip multiplies the legs' calibrated model chances to get the parlay's hit chance and fair payout. It also multiplies the market chances, using the Kalshi price at that exact line or a matching FanDuel/DraftKings no-vig line. The model's expected return is the ratio of the two. Legs from the same game are correlated, so the product is only approximate for them. The slip is saved in this browser for the week.</li>
         <li><b>Anytime touchdown</b> — the chance of 1+ rushing or receiving touchdown (QBs: rushing only; passing TDs don't count). It uses the same model: the XGBoost + LightGBM pair with the same settings, fitted as yes/no classifiers. The two are averaged on the log-odds scale, then Platt-calibrated on the same held-out season, so a 71% TD chance means the same as a 71% yards chance. It uses every input above plus red-zone targets and carries, red-zone target and carry share, goal-line carries (inside the 5), rolling TDs per game, the team's TDs and red-zone plays, and touchdowns allowed to the player's position vs those offenses' norms. There is no yardage distribution, so the line is always 0.5 TDs (YES = scores). FanDuel/DraftKings usually only post a "Yes" price, so their market chance still includes the book's margin. Kalshi's is its 1+ touchdown market.</li>
         <li><b>71%+ on Kalshi lines</b> — every Kalshi strike (receiving, rushing and 1+ TD) where the model and Kalshi both give the same side at least 71% (OVER/YES at the price, or UNDER/NO at 1 − price). For each player and stat it keeps the qualifying line Kalshi prices lowest, the one nearest 71% with the best payout, and ranks them by edge. Choose <i>Target probability (%)</i> under "Line to compare against" to change 71% to any target. That mode also sets each player's line to the highest yardage the model still gives that chance of going over.</li>
@@ -427,7 +473,8 @@ const POS_PLURAL = { RB: "RBs", WR: "WRs", TE: "TEs", QB: "QBs" };
 const RUSH_POS = new Set(["RB", "QB"]);
 const runWhat = p => p.pos === "QB" ? "vs QB runs" : "vs RB runs";
 const S = { data: null, stat: "rec", pos: new Set(["RB", "WR", "TE", "QB"]), sort: "prob", dir: -1, buckets: new Set([0, 1, 2, 3]),
-  game: null, slide: 0, timer: null, offsets: {}, rows: [], top: "prob", open: null, slip: [], slipOpen: false, stake: 10, byId: {} };
+  game: null, slide: 0, timer: null, offsets: {}, rows: [], top: "prob", open: null, slip: [], slipOpen: false, stake: 10, byId: {},
+  view: "proj", resScope: "week", resSort: "miss", ledger: null };
 const $ = id => document.getElementById(id);
 const bucketOf = pct => pct <= 25 ? 0 : pct <= 50 ? 1 : pct <= 70 ? 2 : 3;
 const fmt = (v, d = 1) => v == null ? "—" : v.toFixed(d);
@@ -561,7 +608,8 @@ function render() {
   if (!S.data) return;
   enrich();
   const pool = basePool();
-  const counts = [0, 0, 0, 0]; pool.forEach(r => counts[r.bucket]++);
+  const counts = [0, 0, 0, 0];
+  (S.view === "results" ? resPool(false) : pool).forEach(r => counts[r.bucket]++);
   renderBuckets(counts);
   const rows = pool.filter(r => S.buckets.has(r.bucket));
   const k = S.sort, d = S.dir;
@@ -579,6 +627,7 @@ function render() {
   renderSlider(top);
   renderPicks();
   renderSlip();
+  renderResults();
   const nk = rows.filter(r => r.kalshi).length;
   $("count").textContent = `${rows.length} players · ${nk} on Kalshi`;
   const mode = $("lineMode").value;
@@ -1029,17 +1078,19 @@ function distChart(q, line, med) {
     ${ticks.map(t => `<text x="${x(t)}" y="${H - 4}" text-anchor="middle">${t}</text>`).join("")}
   </svg>`;
 }
-function logChart(log, line, key) {
+// proj = { "26W13": projected yards, ... } from the ledger: drawn as a white tick on that game's bar
+function logChart(log, line, key, proj = {}) {
   if (!log.length) return `<div class="sub2">No earlier games.</div>`;
   const W = 500, H = 150, pad = 8, bw = (W - 2 * pad) / log.length;
-  const max = Math.max(line * 1.25, ...log.map(g => g[key] || 0), key === "td" ? 2 : 20);
+  const max = Math.max(line * 1.25, ...log.map(g => Math.max(g[key] || 0, proj[g.wk] || 0)), key === "td" ? 2 : 20);
   const y = v => H - 34 - Math.max(0, v) / max * (H - 50);
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Last ${log.length} games">
     ${log.map((g, i) => { const v = g[key] || 0, over = v > line; return `
       <rect x="${pad + i * bw + bw * 0.18}" y="${y(v)}" width="${bw * 0.64}" height="${H - 34 - y(v)}" rx="3" fill="${over ? "rgba(63,191,63,.7)" : "rgba(230,103,103,.6)"}"/>
       <text x="${pad + i * bw + bw / 2}" y="${y(v) - 4}" text-anchor="middle" style="fill:#f0efec">${fmt(v, 0)}</text>
       <text x="${pad + i * bw + bw / 2}" y="${H - 18}" text-anchor="middle">${esc(g.opp)}</text>
-      <text x="${pad + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${esc(g.wk)}</text>`; }).join("")}
+      <text x="${pad + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${esc(g.wk)}</text>
+      ${proj[g.wk] != null ? `<line x1="${pad + i * bw + bw * 0.1}" x2="${pad + i * bw + bw * 0.9}" y1="${y(proj[g.wk])}" y2="${y(proj[g.wk])}" stroke="#f0efec" stroke-width="2.5"><title>Pregame projection ${fmt(proj[g.wk])}</title></line>` : ""}`; }).join("")}
     <line x1="${pad}" x2="${W - pad}" y1="${y(line)}" y2="${y(line)}" stroke="#fab219" stroke-width="1.5" stroke-dasharray="4 3"/>
   </svg>`;
 }
@@ -1084,6 +1135,7 @@ function openPlayerTD(r) {
     <div class="dsec">Last ${p.log.length} games <small>touchdowns · scored in ${scored} of ${p.log.length}</small></div>
     ${logChart(p.log, 0.5, "td")}
     <div class="sub2">${p.log.map(x => `${x.rz ?? 0} RZ touches`).join(" | ")}</div>
+    ${trackRecord(p, "td")}
     <div class="dsec">Why the model gives ${r.pct}% <small>percentage points each factor adds or takes away</small></div>
     ${whyBlock(m, r.prob * 100, "%")}
     <div class="dsec">Matchup</div>
@@ -1126,9 +1178,10 @@ function openPlayer(id) {
     <div class="dsec">Range of outcomes <small>green = over the line</small></div>
     ${distChart(m.q, r.line, r.med)}
     <div class="sub2">Likely ${fmt(Math.max(0, m.q[1]), 0)}–${fmt(m.q[5], 0)} yds (80% of the time) · 25–75%: ${fmt(Math.max(0, m.q[2]), 0)}–${fmt(m.q[4], 0)} yds</div>
-    <div class="dsec">Last ${p.log.length} games <small>${STAT_LBL[st]} vs today's line</small></div>
-    ${logChart(p.log, r.line, key)}
+    <div class="dsec">Last ${p.log.length} games <small>${STAT_LBL[st]} vs today's line · white tick = pregame projection</small></div>
+    ${logChart(p.log, r.line, key, projByWeek(p, st))}
     <div class="sub2">${p.log.map(x => st === "pass" ? `${x.cmp ?? "—"}/${x.att ?? "—"}` : `${x.tgt} tgt · ${x.car} car`).join(" | ")}</div>
+    ${trackRecord(p, st)}
     <div class="dsec">Why the model projects ${fmt(r.proj)} <small>yards each factor adds or takes away</small></div>
     ${whyBlock(m, r.proj)}
     <div class="dsec">Matchup</div>
@@ -1210,6 +1263,153 @@ function renderModel() {
   }).join("");
 }
 
+// ---- Results: the pregame ledger (what the page showed before kickoff), graded once games are final ----
+// Each stat is graded at the line the default "Best available" mode used: FanDuel, DraftKings, the Kalshi
+// strike nearest 50/50, else the model median (0.5 TDs for anytime TD).
+async function loadLedger(season) {
+  try { S.ledger = await (await fetch(`${DATA}ledger-${season}.json`, { cache: "no-store" })).json(); }
+  catch (e) { S.ledger = null; }
+}
+const ledGame = e => (S.ledger && S.ledger.games[e.gid]) || {};
+const wkLabel = wk => `${S.data.season % 100}W${wk}`;
+function gradeEntry(e, kind) {
+  const x = e.k[kind]; if (!x) return null;
+  const g = ledGame(e), final = g.state === "post", over = x.p >= 0.5, pct = Math.round(x.p * 100);
+  const r = { e, x, kind, g, over, pct, pickP: over ? x.p : 1 - x.p, bucket: bucketOf(pct), actual: x.actual ?? null, status: "pending" };
+  if (!final) return r;
+  if (x.actual == null) { r.status = "dnp"; return r; }
+  const a = x.actual, td = kind === "td";
+  r.wentOver = td ? a >= 1 : a > x.line;
+  r.status = !td && a === x.line ? "push" : r.wentOver === over ? "won" : "lost";
+  if (!td) { r.err = a - x.proj; r.in80 = a >= Math.max(0, x.q[1]) && a <= x.q[5]; }
+  r.early = e.snap_act != null && e.snap_exp > 0.3 && e.snap_act < 0.6 * e.snap_exp;
+  if (x.safe) {
+    const s = x.safe, won = td ? (a >= 1) === (s.side === "over") : s.side === "over" ? a > s.line : a < s.line;
+    r.safe = { ...s, won, pnl: won ? 1 / s.mkt - 1 : -1 };
+  }
+  return r;
+}
+function resPool(useBuckets = true) {
+  if (!S.ledger) return [];
+  const q = $("q").value.trim().toLowerCase(), wk = S.data.week, kind = S.stat, out = [];
+  for (const e of Object.values(S.ledger.entries)) {
+    if (S.resScope === "week" && e.wk !== wk) continue;
+    if (S.resScope === "week" && S.game && e.gid !== S.game) continue;
+    if (!S.pos.has(e.pos) || !KIND_POS[kind].has(e.pos)) continue;
+    if (q && !(e.name.toLowerCase().includes(q) || e.team.toLowerCase().includes(q) || e.opp.toLowerCase().includes(q))) continue;
+    const r = gradeEntry(e, kind);
+    if (r && (!useBuckets || S.buckets.has(r.bucket))) out.push(r);
+  }
+  return out;
+}
+const wl = rs => { const w = rs.filter(r => r.status === "won").length, l = rs.filter(r => r.status === "lost").length; return { w, l, pct: w + l ? w / (w + l) : null }; };
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+function tile(big, label, title = "") { return `<div class="tile" title="${esc(title)}"><b>${big}</b><span>${label}</span></div>`; }
+
+function renderResults() {
+  if (S.view !== "results" || !S.data) return;
+  const kind = S.stat, td = kind === "td";
+  if (!S.ledger) { $("resTiles").innerHTML = `<div class="empty">No results yet: the ledger starts filling as games finish.</div>`; return; }
+  const all = resPool(true), graded = all.filter(r => ["won", "lost", "push"].includes(r.status));
+  const scope = S.resScope === "week" ? `${S.data.label}` : `${S.data.season} season to date`;
+  $("resSub").textContent = `· ${STAT_LBL[kind]} · ${scope}`;
+  // ---- tiles ----
+  const rec = wl(graded), conf = wl(graded.filter(r => r.pickP >= 0.6)), hi = wl(graded.filter(r => r.pickP >= 0.71));
+  const withMkt = graded.filter(r => r.x.mkt != null && r.status !== "push");
+  const brier = (rs, f) => mean(rs.map(r => (f(r) - (r.wentOver ? 1 : 0)) ** 2));
+  const bm = brier(withMkt, r => r.x.p), bk = brier(withMkt, r => r.x.mkt);
+  const rate = v => v == null ? "—" : `${Math.round(v * 100)}%`;
+  let tiles = tile(`${rec.w}–${rec.l}`, `model picks won–lost · ${rate(rec.pct)}`, "The side the model favored (over if its chance was 50%+) at the graded line") +
+    tile(`${hi.w}–${hi.l}`, `picks the model gave 71%+ · ${rate(hi.pct)}`) +
+    tile(`${conf.w}–${conf.l}`, `picks the model gave 60%+ · ${rate(conf.pct)}`);
+  if (!td) {
+    const g2 = graded.filter(r => r.err != null);
+    tiles += tile(rate(mean(g2.map(r => r.in80 ? 1 : 0))), "landed inside the 10–90% range (target 80%)") +
+      tile(`${fmt(mean(g2.map(r => Math.abs(r.err))))} yds`, `average miss of the projection · bias ${sgn(mean(g2.map(r => r.err)))} yds`, "Bias = average of actual − projection: positive means the projections ran low");
+  } else {
+    tiles += tile(`${rate(mean(graded.map(r => r.x.p)))} / ${rate(mean(graded.map(r => r.wentOver ? 1 : 0)))}`, "average TD chance given / share who scored");
+  }
+  tiles += tile(withMkt.length ? `${bm.toFixed(3)} / ${bk.toFixed(3)}` : "—", `Brier score, model / market · ${withMkt.length} priced lines (lower is better)`,
+    "Squared error of the probability of going over, on lines that had a sportsbook or Kalshi price");
+  $("resTiles").innerHTML = graded.length ? tiles : `<div class="empty" style="grid-column:1/-1">No finished games in this selection yet.</div>`;
+  // ---- calibration by the dashboard's probability ranges ----
+  const cal = BUCKETS.map(b => { const rs = graded.filter(r => r.bucket === b.key && r.status !== "push"); return { b, n: rs.length, said: mean(rs.map(r => r.x.p)), hit: mean(rs.map(r => r.wentOver ? 1 : 0)) }; });
+  $("resCal").innerHTML = cal.map(c => `<div class="calrow"><span>${c.b.label}</span>
+      <div class="calbar" title="Bar = how often they went over; orange tick = the model's average chance">${c.n ? `<i style="width:${c.hit * 100}%;background:${c.b.color}"></i><em style="left:${c.said * 100}%"></em>` : ""}</div>
+      <span class="v">${c.n ? `said ${rate(c.said)} · went over <b>${rate(c.hit)}</b> · ${c.n}` : "no games"}</span></div>`).join("") +
+    `<div class="sub2" style="margin-top:6px">Well calibrated = each bar ends at its orange tick.</div>`;
+  // ---- the 71%+ on Kalshi lines list ----
+  const safe = resPool(false).filter(r => r.safe);
+  const sw = safe.filter(r => r.safe.won).length, pnl = safe.reduce((s, r) => s + r.safe.pnl, 0);
+  $("resSafe").innerHTML = safe.length ? `<div class="tiles" style="margin-top:0">${tile(`${sw}–${safe.length - sw}`, `won–lost · ${rate(sw / safe.length)}`)}${tile(`<span class="${pnl >= 0 ? "pos" : "neg"}">${pnl >= 0 ? "+" : "−"}$${Math.abs(pnl).toFixed(2)}</span>`, `profit staking $1 on each at the Kalshi price`)}</div>` +
+    safe.sort((a, b) => a.e.wk - b.e.wk || a.e.name.localeCompare(b.e.name)).slice(-8).map(r => `<div class="calrow" style="grid-template-columns:minmax(0,1fr) auto 70px">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.e.name)} <span class="sub2">W${r.e.wk}</span></span>
+      <span class="pick ${r.safe.side}">${td ? (r.safe.side === "over" ? "YES TD" : "NO TD") : `${r.safe.side === "over" ? "OVER" : "UNDER"} ${fmt(r.safe.line)}`}</span>
+      <span class="v"><span class="res ${r.safe.won ? "hit" : "miss"}">${r.safe.won ? "won" : "lost"}</span> ${fmt(r.actual, 0)}</span></div>`).join("")
+    : `<div class="empty" style="padding:14px 0;text-align:left">None graded yet. This record starts with week 16: earlier weeks were rebuilt after their Kalshi markets had closed, so their pregame prices weren't kept.</div>`;
+  // ---- table ----
+  const sorters = { miss: (a, b) => (b.err != null ? Math.abs(b.err) : (b.status === "lost") * b.pickP) - (a.err != null ? Math.abs(a.err) : (a.status === "lost") * a.pickP),
+    conf: (a, b) => b.pickP - a.pickP, game: (a, b) => (a.g.kickoff || "").localeCompare(b.g.kickoff || "") || a.e.gid.localeCompare(b.e.gid) || b.pickP - a.pickP };
+  const rows = all.filter(r => r.status !== "pending" || S.resScope === "week").sort(sorters[S.resSort]);
+  const shown = rows.slice(0, 400);
+  $("resCount").textContent = `${rows.length} player-games${rows.length > shown.length ? ` · showing ${shown.length}` : ""}`;
+  $("resHead").innerHTML = ["Player", "Game", td ? "TD chance" : "Pregame projection", "Line", "Chance over", "Pick", "Actual", "Result", td ? "" : "Miss"]
+    .map((t, i) => `<th class="${i >= 2 ? "num" : ""}">${t}</th>`).join("");
+  const max = Math.max(60, ...shown.filter(r => r.x.q).map(r => Math.max(r.x.q[6], r.actual || 0))) * 1.02;
+  let lastG = null;
+  $("resBody").innerHTML = shown.length ? shown.map(r => {
+    const e = r.e, x = r.x, g = r.g;
+    const sep = S.resSort === "game" && e.gid !== lastG ? (lastG = e.gid, `<tr class="gsep"><td colspan="9">${esc(g.away || "")} ${g.score && g.score[0] != null ? g.score[0] : ""} @ ${esc(g.home || "")} ${g.score && g.score[1] != null ? g.score[1] : ""} · W${e.wk} · ${esc(g.status || "")}</td></tr>`) : "";
+    const res = { won: `<span class="res hit">✓ won</span>`, lost: `<span class="res miss">✗ lost</span>`, push: `<span class="sub2">push</span>`, dnp: `<span class="sub2">did not play</span>`, pending: `<span class="sub2">upcoming</span>` }[r.status];
+    const bar = x.q ? `<span class="range"><span class="w" style="left:${Math.max(0, x.q[0]) / max * 100}%;width:${(x.q[6] - Math.max(0, x.q[0])) / max * 100}%"></span><span class="b" style="left:${Math.max(0, x.q[1]) / max * 100}%;width:${(x.q[5] - Math.max(0, x.q[1])) / max * 100}%"></span><span class="m" style="left:${x.q[3] / max * 100}%"></span><span class="l" style="left:${x.line / max * 100}%"></span>${r.actual != null ? `<span class="x ${r.in80 ? "" : "miss"}" style="left:${Math.min(100, r.actual / max * 100)}%"></span>` : ""}</span>` : "";
+    const clickable = e.wk === S.data.week && S.byId[e.id];
+    return sep + `<tr ${clickable ? `data-rid="${esc(e.id)}"` : ""}>
+      <td>${esc(e.name)}<span class="posb">${esc(e.pos)}</span>${e.late ? `<span class="flag" title="Snapshot taken after kickoff">late</span>` : ""}${r.early ? `<span class="flag warnf" title="Played ${pctf(e.snap_act)} of snaps vs his usual ${pctf(e.snap_exp)}">left early</span>` : ""}</td>
+      <td>${esc(e.team)} ${e.home ? "vs" : "@"} ${esc(e.opp)} <span class="sub2">W${e.wk}</span></td>
+      <td class="num">${td ? `${r.pct}%` : `${bar}<div class="sub2">proj ${fmt(x.proj)} · ${fmt(Math.max(0, x.q[1]), 0)}–${fmt(x.q[5], 0)}</div>`}</td>
+      <td class="num">${td ? "0.5 TD" : fmt(x.line)}<div class="sub2">${{ fanduel: "FanDuel", draftkings: "DraftKings", kalshi: "Kalshi", model: "model median" }[x.src]}</div></td>
+      <td class="num">${r.pct}%${x.mkt != null ? `<div class="sub2">market ${pctf(x.mkt)}</div>` : ""}</td>
+      <td class="num"><span class="pick ${r.over ? "over" : "under"} ${r.pickP < 0.55 ? "lean" : ""}">${td ? (r.over ? "YES TD" : "NO TD") : `${r.over ? "OVER" : "UNDER"} ${fmt(x.line)}`}</span></td>
+      <td class="num"><b>${r.actual == null ? "—" : td ? `${r.actual} TD` : fmt(r.actual, 0)}</b></td>
+      <td class="num">${res}</td>
+      <td class="num">${r.err == null ? "" : `<span class="${r.err >= 0 ? "pos" : "neg"}">${sgn(r.err, 0)}</span>`}</td></tr>`;
+  }).join("") : `<tr><td class="empty" colspan="9">No player-games match these filters.</td></tr>`;
+}
+$("resBody").addEventListener("click", e => { const tr = e.target.closest("tr[data-rid]"); if (tr) openPlayer(tr.dataset.rid); });
+
+// a player's graded history for the open stat, for the player panel
+function trackRecord(p, kind) {
+  if (!S.ledger) return "";
+  const rs = Object.values(S.ledger.entries).filter(e => e.id === p.id && e.k[kind]).map(e => gradeEntry(e, kind))
+    .filter(r => r && r.status !== "pending").sort((a, b) => a.e.wk - b.e.wk);
+  if (!rs.length) return `<div class="dsec">Track record</div><div class="sub2">No graded games yet for ${STAT_LBL[kind]}.</div>`;
+  const rec = wl(rs), td = kind === "td", g2 = rs.filter(r => r.err != null);
+  return `<div class="dsec">Track record <small>pregame vs actual · picks ${rec.w}–${rec.l}${td ? "" : ` · ${g2.filter(r => r.in80).length} of ${g2.length} inside the likely range`}</small></div>
+    <table class="trk"><thead><tr><th>Wk</th><th>Opp</th>${td ? "" : "<th class='num'>Proj</th>"}<th class="num">Line</th><th class="num">Chance over</th><th class="num">Actual</th><th class="num">Pick</th></tr></thead><tbody>
+    ${rs.slice(-10).reverse().map(r => `<tr><td>${r.e.wk}${r.e.late ? `<span class="flag">late</span>` : ""}</td><td>${r.e.home ? "" : "@"}${esc(r.e.opp)}</td>${td ? "" : `<td class="num">${fmt(r.x.proj)}</td>`}
+      <td class="num">${td ? "0.5" : fmt(r.x.line)}</td><td class="num">${r.pct}%</td><td class="num"><b>${r.actual == null ? "DNP" : fmt(r.actual, 0)}</b></td>
+      <td class="num">${{ won: `<span class="res hit">${r.over ? "O" : "U"} ✓</span>`, lost: `<span class="res miss">${r.over ? "O" : "U"} ✗</span>`, push: "push", dnp: "—" }[r.status]}</td></tr>`).join("")}
+    </tbody></table>`;
+}
+// projections the ledger holds for this player, keyed like the game log ("26W13")
+function projByWeek(p, kind) {
+  const out = {};
+  if (S.ledger) for (const e of Object.values(S.ledger.entries)) if (e.id === p.id && e.k[kind] && e.k[kind].proj != null) out[wkLabel(e.wk)] = e.k[kind].proj;
+  return out;
+}
+
+function setView(v) {
+  S.view = v;
+  document.body.classList.toggle("view-results", v === "results");
+  $("view").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+  if (v === "results" && S.ledger) {
+    // the newest week with finished games, if the selected week has none yet
+    const done = Object.values(S.ledger.games).filter(g => g.state === "post").map(g => g.wk);
+    if (done.length && !done.includes(S.data.week) && S.resScope === "week") { load(`${S.data.season}-w${String(Math.max(...done)).padStart(2, "0")}`); return; }
+  }
+  render();
+}
+
 // Your line adjustments are kept per week in this browser.
 const storeKey = () => `nfl-yards-${S.data.season}-${S.data.week}`;
 function save() { try { localStorage.setItem(storeKey(), JSON.stringify({ offsets: S.offsets, slip: S.slip, slipOpen: S.slipOpen, stake: S.stake })); } catch (e) {} }
@@ -1248,6 +1448,7 @@ async function load(name) {
     const sameWeek = S.data && S.data.season === d.season && S.data.week === d.week;
     S.data = d;
     S.byId = Object.fromEntries(d.players.map(p => [p.id, p]));
+    await loadLedger(d.season);
     if (!sameWeek) { restore(); S.game = null; closePlayer(); }
     if (!d.games.some(g => g.id === S.game)) S.game = null;
     renderGames(); renderHead(); render(); renderModel(); restart();
@@ -1272,7 +1473,8 @@ function seg(id, onPick, multi) {
     S.slide = 0; render();
   });
 }
-seg("stat", v => { S.stat = v; if (!cols().some(c => c.k === S.sort)) S.sort = "prob"; renderHead(); }); seg("posf", null, true); seg("topMode", v => S.top = v);
+seg("stat", v => { S.stat = v; if (!cols().some(c => c.k === S.sort)) S.sort = "prob"; renderHead(); }); seg("posf", null, true); seg("resScope", v => S.resScope = v); seg("resSort", v => S.resSort = v);
+$("view").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); }); seg("topMode", v => S.top = v);
 ["lineMode", "lineVal", "q", "hideOut", "kalshiOnly"].forEach(id => $(id).addEventListener("input", () => {
   if (id === "lineMode") {
     const v = $("lineMode").value, lv = $("lineVal");
