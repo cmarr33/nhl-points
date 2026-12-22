@@ -89,6 +89,19 @@
   .mu-cell { display: flex; align-items: center; gap: 6px; }
   .mu-cell img { width: 18px; height: 18px; }
   .ha { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--surface-2); color: var(--ink-2); }
+  .trackbar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; background: var(--surface); border-radius: var(--radius); padding: 10px 16px; font-size: 13px; color: var(--ink-2); }
+  .trackbar b { color: var(--ink); }
+  .trackbar a { color: var(--accent); cursor: pointer; margin-left: auto; }
+  .lastg { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hit { color: #3fbf3f; font-weight: 700; } .miss { color: var(--bad); font-weight: 700; }
+  .rsum { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+  .rsum .chip { background: var(--surface-2); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--ink-2); }
+  .rsum .chip b { color: var(--ink); font-size: 14px; }
+  .rfilt { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .rfilt button.on { background: var(--accent); color: #fff; }
+  #rtable { width: 100%; }
+  #rtable th { cursor: pointer; }
+  @media (max-width: 700px) { #rtable .hide-sm { display: none; } }
   .pos { color: #3fbf3f; } .neg { color: var(--bad); } .zero { color: var(--muted); }
   .sub2 { color: var(--muted); font-size: 12px; }
   .prob { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
@@ -225,6 +238,7 @@
 </header>
 <main>
   <div class="games" id="games"></div>
+  <div class="trackbar" id="trackbar" hidden></div>
 
   <section class="panel">
     <h2>Top 10 Projected <span class="sub2" id="topsub"></span></h2>
@@ -258,6 +272,16 @@
     <h3 style="margin-top:16px" id="safeHead"></h3>
     <div class="picks" id="pickSafe"></div>
     <p class="sub2">Click any pick, or drag its row onto the bet slip, to add it. Uses the filters below. In the backtest the Kalshi price alone beat every model blend, so a big "edge" often means the model is missing news (an injury, a role change) the market already has. Kalshi also tends to price OVERs a few points higher than the model, so most value picks are UNDERs. Treat an edge as a lead to check, not a sure thing.</p>
+  </section>
+
+  <section class="panel" id="resultsPanel" hidden>
+    <h2>How the last slate did <span class="sub2" id="rsub"></span></h2>
+    <div class="rsum" id="rsum"></div>
+    <div class="rfilt" id="rfilt">
+      <button data-f="all" class="on">All</button><button data-f="hit">Went the way we said</button><button data-f="miss">Didn't</button><button data-f="tmiss">71%+ line missed</button>
+    </div>
+    <div style="overflow-x:auto"><table id="rtable"><thead><tr id="rhead"></tr></thead><tbody id="rbody"></tbody></table></div>
+    <p class="sub2">"Chance" is the chance of going over that the page showed before tip-off, at the default line (Kalshi's line where priced, otherwise the player's own line). The 71%+ line is the highest line the "Target probability" mode gave him a 71%+ chance of beating. Players with 15+ minutes a game who played.</p>
   </section>
 
   <section class="panel">
@@ -356,9 +380,10 @@ const cls = v => v == null || Math.abs(v) < 0.05 ? "zero" : v > 0 ? "pos" : "neg
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const LINE_DOWN = 10, LINE_UP = 3, LINE_STEP = 1;  // lower a line by up to 10, raise by up to 3
-// Platt scaling fitted on last season's backtest (calibrate.py): P' = 1 / (1 + e^-(a*logit(P) + b))
-function calibrate(p) {
-  const c = S.data.calibration || { a: 1, b: 0 }, q = Math.min(1 - 1e-4, Math.max(1e-4, p));
+// Platt scaling: P' = 1 / (1 + e^-(a*logit(P) + b)). Fitted on last season's backtest (calibrate.py),
+// then refit weekly on scored published slates (results.refit), adopted only when it does better.
+function calibrate(p, c = S.data.calibration || { a: 1, b: 0 }) {
+  const q = Math.min(1 - 1e-4, Math.max(1e-4, p));
   return 1 / (1 + Math.exp(-(c.a * Math.log(q / (1 - q)) + c.b)));
 }
 const overAt = (sf, line) => { const k = Math.floor(line) + 1; return k <= 0 ? 1 : sf && k < sf.length ? sf[k] : 0; };
@@ -367,7 +392,8 @@ const overAt = (sf, line) => { const k = Math.floor(line) + 1; return k <= 0 ? 1
 function probAt(p, line) {
   const strike = (p.book_strikes || []).find(([l]) => l === line), raw = overAt(p.sf, line);
   const mkt = strike ? strike[1] : null;
-  return { raw, mkt, prob: p.market_weight ? (mkt != null ? mkt : raw) : calibrate(raw) };
+  const imp = S.data.calibration && S.data.calibration.implied;
+  return { raw, mkt, prob: p.market_weight ? (mkt != null ? mkt : imp ? calibrate(raw, imp) : raw) : calibrate(raw) };
 }
 const targetPct = () => Math.min(99, Math.max(1, parseFloat($("lineVal").value) || 71)) / 100;
 // Highest PRA line (in steps of 1) whose over still has at least the target probability, priced as
@@ -557,7 +583,7 @@ function addBtns(p) {
   return `<span class="addbtns"><button class="add over ${on(true)}" data-slip="${p.id}|pra|${p.line}|1" title="Add OVER ${fmt(p.line)} PRA to your slip">Over ${p.pct}%</button><button class="add under ${on(false)}" data-slip="${p.id}|pra|${p.line}|0" title="Add UNDER ${fmt(p.line)} PRA to your slip">Under ${100 - p.pct}%</button></span>`;
 }
 const CELL = {
-  name: p => `<td><div class="pl"><img loading="lazy" src="${esc(p.headshot)}" onerror="this.style.visibility='hidden'"><div><div>${esc(p.name)}${p.injury ? `<span class="inj">● ${esc(p.injury)}</span>` : ""}</div><div class="sub">${S.detail ? `${esc(p.team)} · ${esc(p.pos || "")} · ${fmt(p.mpg, 0)} mpg` : `${esc(p.team)} ${p.home ? "vs" : "@"} ${esc(p.opp)} · ${fmt(p.proj_min, 0)} min`}</div></div></div></td>`,
+  name: p => `<td><div class="pl"><img loading="lazy" src="${esc(p.headshot)}" onerror="this.style.visibility='hidden'"><div><div>${esc(p.name)}${p.injury ? `<span class="inj">● ${esc(p.injury)}</span>` : ""}</div><div class="sub">${S.detail ? `${esc(p.team)} · ${esc(p.pos || "")} · ${fmt(p.mpg, 0)} mpg` : `${esc(p.team)} ${p.home ? "vs" : "@"} ${esc(p.opp)} · ${fmt(p.proj_min, 0)} min`}</div>${lastBadge(p)}</div></div></td>`,
   opp: p => `<td><div class="mu-cell"><span class="ha">${p.home ? "HOME" : "AWAY"}</span>${p.home ? "vs" : "@"} <img src="${esc(p.opp_logo)}" alt="">${esc(p.opp)}</div></td>`,
   proj: p => `<td class="num"><div class="projv">${fmt(p.proj)}${p.market_weight ? ` <span class="mk" title="Kalshi-implied projection. Model alone: ${fmt(p.model_proj)}">K</span>` : ""}</div><div class="sub2">${fmt(p.proj_pts)} P / ${fmt(p.proj_reb)} R / ${fmt(p.proj_ast)} A</div></td>`,
   edge: p => `<td class="num">${propsCell(p)}</td>`,
@@ -570,6 +596,69 @@ const CELL = {
   prob: p => S.detail ? `<td class="num"><div class="prob"><div class="bar"><i style="width:${p.pct}%;background:${BUCKETS[p.bucket].color}"></i></div><b style="width:38px">${p.pct}%</b></div></td>` : `<td class="num">${addBtns(p)}</td>`,
   pick: p => `<td class="num">${addBtns(p)}</td>`,
 };
+// ---- How players did against what the page said ----
+const shortDate = d => new Date(d + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+// Picked side = over if the shown chance was 50%+, otherwise under
+const rightSide = r => (r.prob >= 0.5) === r.over;
+function lastBadge(p) {
+  const l = p.last; if (!l) return "";
+  const side = l.prob >= 0.5 ? "over" : "under", ok = (l.prob >= 0.5) === l.over;
+  return `<div class="lastg" title="Last time on the slate (${shortDate(l.date)} ${l.home ? "vs" : "@"} ${esc(l.opp)}): projected ${fmt(l.proj)}, ${Math.round(l.prob * 100)}% chance over ${fmt(l.line)} (${l.src}). Actual ${l.pra} PRA (${l.pts} P / ${l.reb} R / ${l.ast} A in ${l.min} min).">Last: ${l.home ? "vs" : "@"} ${esc(l.opp)} · proj ${fmt(l.proj)} · ${Math.round(l.prob * 100)}% o${fmt(l.line)} → <b>${l.pra}</b> <span class="${ok ? "hit" : "miss"}">${ok ? "✓" : "✗"}</span><span class="sub2"> (${side})</span></div>`;
+}
+function renderTrack() {
+  const t = S.data.track, el = $("trackbar");
+  if (!t || !t.n) { el.hidden = true; return; }
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const bands = t.bands.filter(b => b.n >= 20).map(b => `${b.band} said ${Math.round(b.predicted * 100)}% → <b>${Math.round(b.actual * 100)}%</b>`).join(" · ");
+  el.innerHTML = `<span>Last ${t.days} slates (${shortDate(t.from)}–${shortDate(t.to)}):</span>
+    <span>picked the right side <b>${pct(t.side_right, t.n)}%</b> of ${t.n}</span>
+    <span>71%+ lines went over <b>${pct(t.target.hit, t.target.n)}%</b> (said ${Math.round((t.target.predicted || 0) * 100)}%)</span>
+    <span>projection off by <b>${t.mae}</b> PRA on average</span>
+    ${bands ? `<span class="sub2">Chance over: ${bands}</span>` : ""}
+    ${S.data.prev ? `<a id="toResults">See ${shortDate(S.data.prev.date)} results ↓</a>` : ""}`;
+  el.hidden = false;
+}
+document.addEventListener("click", e => { if (e.target.id === "toResults") $("resultsPanel").scrollIntoView({ behavior: "smooth" }); });
+const RCOLS = [
+  { k: "name", t: "Player" }, { k: "line", t: "Line", n: 1 }, { k: "prob", t: "Chance over", n: 1 },
+  { k: "proj", t: "Projected", n: 1, sm: 1 }, { k: "pra", t: "Actual", n: 1 }, { k: "res", t: "Result", n: 1 }, { k: "t_line", t: "71%+ line", n: 1, sm: 1 },
+];
+S.rf = "all"; S.rsort = "prob"; S.rdir = -1;
+function renderResults() {
+  const pv = S.data.prev, panel = $("resultsPanel");
+  if (!pv || !pv.rows.length) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const rows = pv.rows, n = rows.length, right = rows.filter(rightSide).length, t = rows.filter(r => r.t_prob >= 0.71);
+  const mae = rows.reduce((a, r) => a + Math.abs(r.proj - r.pra), 0) / n;
+  $("rsub").textContent = `· ${shortDate(pv.date)} · ${n} players`;
+  const band = (lo, hi) => { const b = rows.filter(r => { const p = Math.round(r.prob * 100); return p >= lo && p <= hi; }); return b.length ? `<span class="chip">${lo}–${hi}% chance: said ${Math.round(b.reduce((a, r) => a + r.prob, 0) / b.length * 100)}%, went over <b>${Math.round(b.filter(r => r.over).length / b.length * 100)}%</b> <span class="sub2">(${b.length})</span></span>` : ""; };
+  $("rsum").innerHTML = `<span class="chip">Picked the right side <b>${right} of ${n}</b> (${Math.round(right / n * 100)}%)</span>
+    <span class="chip">71%+ lines went over <b>${t.filter(r => r.t_over).length} of ${t.length}</b></span>
+    <span class="chip">Projection off by <b>${mae.toFixed(1)}</b> PRA</span>${band(26, 50)}${band(51, 70)}`;
+  let list = rows.filter(r => S.rf === "all" || (S.rf === "hit" ? rightSide(r) : S.rf === "miss" ? !rightSide(r) : r.t_prob >= 0.71 && !r.t_over));
+  const key = r => S.rsort === "res" ? (rightSide(r) ? 1 : 0) : S.rsort === "name" ? r.name : r[S.rsort];
+  list = [...list].sort((a, b) => { const x = key(a), y = key(b); return typeof x === "string" ? S.rdir * x.localeCompare(y) : S.rdir * (x - y); });
+  $("rhead").innerHTML = RCOLS.map(c => `<th data-k="${c.k}" class="${c.n ? "num" : ""} ${c.sm ? "hide-sm" : ""}">${c.t}${S.rsort === c.k ? (S.rdir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
+  $("rbody").innerHTML = list.map(r => {
+    const ok = rightSide(r);
+    return `<tr><td>${esc(r.name)}<div class="sub2">${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)} · ${r.min} min</div></td>
+      <td class="num">${fmt(r.line)}<div class="sub2">${r.src}</div></td>
+      <td class="num">${Math.round(r.prob * 100)}%<div class="sub2">said ${r.prob >= 0.5 ? "over" : "under"}</div></td>
+      <td class="num hide-sm">${fmt(r.proj)}</td>
+      <td class="num"><b>${r.pra}</b><div class="sub2">${r.pts} P / ${r.reb} R / ${r.ast} A</div></td>
+      <td class="num"><span class="${ok ? "hit" : "miss"}">${ok ? "✓" : "✗"}</span> <span class="sub2">${r.over ? "over" : "under"}</span></td>
+      <td class="num hide-sm">${fmt(r.t_line)} <span class="${r.t_over ? "hit" : "miss"}">${r.t_over ? "✓" : "✗"}</span><div class="sub2">${Math.round(r.t_prob * 100)}%</div></td></tr>`;
+  }).join("") || `<tr><td class="empty" colspan="${RCOLS.length}">None.</td></tr>`;
+}
+$("rfilt").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.rf = b.dataset.f; [...$("rfilt").children].forEach(x => x.classList.toggle("on", x === b)); renderResults();
+});
+$("rhead").addEventListener("click", e => {
+  const th = e.target.closest("th"); if (!th) return;
+  const k = th.dataset.k; S.rdir = S.rsort === k ? -S.rdir : (k === "name" ? 1 : -1); S.rsort = k; renderResults();
+});
+
 function renderTable(rows) {
   const cols = viewCols();
   document.querySelector("table").classList.toggle("simple", !S.detail);
@@ -933,7 +1022,7 @@ async function load(force) {
     if (!sameDay) restore();
     if (!d.games.some(g => g.id === S.game)) S.game = null;
     enrich(); ensureCombos(true);
-    renderGames(); renderHead(); render(); restart();
+    renderGames(); renderHead(); render(); restart(); renderTrack(); renderResults();
     const t = new Date(d.generated).toLocaleTimeString();
     const nd = d.next_daily ? new Date(d.next_daily).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
     const when = STATIC ? new Date(d.generated).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : t;
